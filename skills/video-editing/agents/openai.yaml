@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Video Editing'
+  short_description: 'Render safe, faithful, branded video derivatives'
+  default_prompt: 'Use $video-editing to render the approved clip plan.'

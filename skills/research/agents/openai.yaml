@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Research'
+  short_description: 'Find and verify relevant external developments'
+  default_prompt: 'Use $research to find a verified development 1122 can discuss.'

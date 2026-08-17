@@ -1,0 +1,9 @@
+{
+  "id": "linkedin",
+  "width": 1200,
+  "height": 627,
+  "safeArea": { "top": 56, "right": 64, "bottom": 56, "left": 64 },
+  "logo": { "anchor": "bottom-right", "width": 150, "margin": 48 },
+  "textArea": { "x": 72, "y": 64, "width": 900, "height": 420 },
+  "typography": { "headline": "headline", "body": "body" }
+}

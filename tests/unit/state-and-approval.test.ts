@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { evaluateApproval, isHighRiskTopic } from '../../packages/shared/src/approval.js';
+import { assertTransition, canTransition } from '../../packages/shared/src/state-machine.js';
+
+const passing = { humanVoice: 95, originality: 90, brand: 100, factConfidence: 100, editorial: 95 };
+
+describe('content state and approval', () => {
+  it('allows valid transitions and blocks skipped content', () => {
+    expect(canTransition('REVIEW', 'APPROVED')).toBe(true);
+    expect(() => assertTransition('SKIPPED', 'DRAFT')).toThrow(/Invalid/);
+  });
+
+  it('requires manual approval in V0.1 manual mode', () => {
+    expect(evaluateApproval('MANUAL', 'LOW', passing).allowed).toBe(false);
+    expect(evaluateApproval('MANUAL', 'LOW', passing, true).allowed).toBe(true);
+  });
+
+  it('always treats sensitive categories as high risk', () => {
+    expect(isHighRiskTopic('A legal advice post about a competitor')).toBe(true);
+  });
+});

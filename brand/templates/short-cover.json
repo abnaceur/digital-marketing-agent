@@ -1,0 +1,9 @@
+{
+  "id": "short-cover",
+  "width": 1080,
+  "height": 1920,
+  "safeArea": { "top": 220, "right": 90, "bottom": 320, "left": 90 },
+  "logo": { "anchor": "bottom-right", "width": 160, "margin": 80 },
+  "textArea": { "x": 110, "y": 280, "width": 860, "height": 980 },
+  "typography": { "headline": "headline", "body": "body" }
+}

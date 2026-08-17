@@ -1,0 +1,9 @@
+{
+  "id": "instagram-square",
+  "width": 1080,
+  "height": 1080,
+  "safeArea": { "top": 80, "right": 80, "bottom": 80, "left": 80 },
+  "logo": { "anchor": "bottom-right", "width": 160, "margin": 64 },
+  "textArea": { "x": 96, "y": 96, "width": 888, "height": 720 },
+  "typography": { "headline": "headline", "body": "body" }
+}

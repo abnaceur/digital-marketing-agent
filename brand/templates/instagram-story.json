@@ -1,0 +1,9 @@
+{
+  "id": "instagram-story",
+  "width": 1080,
+  "height": 1920,
+  "safeArea": { "top": 250, "right": 80, "bottom": 300, "left": 80 },
+  "logo": { "anchor": "bottom-right", "width": 160, "margin": 80 },
+  "textArea": { "x": 96, "y": 300, "width": 888, "height": 1050 },
+  "typography": { "headline": "headline", "body": "body" }
+}

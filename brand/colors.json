@@ -1,0 +1,14 @@
+{
+  "configured": true,
+  "source": "../1122-profile/1122-site/styles/globals.css",
+  "colors": {
+    "background": "#0B0B0F",
+    "foreground": "#F7F8FA",
+    "accent": "#1E6BFF",
+    "midnightBlack": "#0B0B0F",
+    "electricBlue": "#1E6BFF",
+    "neonCyan": "#00E5FF",
+    "slateGray": "#2A2A35",
+    "softWhite": "#F7F8FA"
+  }
+}

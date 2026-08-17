@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Fact Checking'
+  short_description: 'Verify claims and preserve source provenance'
+  default_prompt: 'Use $fact-checking to verify every external claim in this draft.'

@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Media Discovery'
+  short_description: 'Match ideas with authentic internal 1122 media'
+  default_prompt: 'Use $media-discovery to find authentic media for this idea.'

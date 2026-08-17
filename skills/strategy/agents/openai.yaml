@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Content Strategy'
+  short_description: 'Build a varied, campaign-aware daily plan'
+  default_prompt: 'Use $strategy to create today’s quality-first 1122 plan.'

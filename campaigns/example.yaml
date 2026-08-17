@@ -1,0 +1,11 @@
+name: Sahara Applications
+objective: qualified_applications
+priority: HIGH
+start: 2026-09-01T00:00:00Z
+end: 2026-09-30T23:59:59Z
+audience:
+  - aspiring builders
+  - university students
+  - career switchers
+cta: Apply to 1122
+status: DRAFT

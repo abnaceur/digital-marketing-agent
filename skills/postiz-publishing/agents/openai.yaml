@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Postiz Publishing'
+  short_description: 'Submit approved content through the Postiz boundary'
+  default_prompt: 'Use $postiz-publishing to submit this approved variant safely.'

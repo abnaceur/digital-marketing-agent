@@ -1,0 +1,26 @@
+{
+  "name": "@1122/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@1122/ai": "workspace:*",
+    "@1122/database": "workspace:*",
+    "@1122/media": "workspace:*",
+    "@1122/postiz-client": "workspace:*",
+    "@1122/shared": "workspace:*",
+    "@temporalio/client": "^1.11.7",
+    "@fastify/cors": "^10.0.2",
+    "fastify": "^5.2.1"
+  },
+  "scripts": {
+    "dev": "cd ../.. && tsx watch apps/api/src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "cd ../.. && node apps/api/dist/index.js"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}

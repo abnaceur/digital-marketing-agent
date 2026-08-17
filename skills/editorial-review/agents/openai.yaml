@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Editorial Review'
+  short_description: 'Judge voice, meaning, evidence, and originality'
+  default_prompt: 'Use $editorial-review to judge this content package.'

@@ -1,0 +1,570 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("MARKETING_DATABASE_URL")
+}
+
+enum ResearchStatus {
+  DISCOVERED
+  VERIFIED
+  REJECTED
+  USED
+}
+
+enum ContentType {
+  TEXT
+  IMAGE
+  CAROUSEL
+  VIDEO_SHORT
+  VIDEO_LONG
+}
+
+enum SourceType {
+  RESEARCH
+  VIDEO
+  IMAGE
+  ORIGINAL
+  EVENT
+  CAMPAIGN
+}
+
+enum ContentStatus {
+  IDEA
+  RESEARCHING
+  DRAFT
+  MEDIA_GENERATING
+  REVIEW
+  APPROVED
+  POSTIZ_PENDING
+  POSTIZ_SUBMITTED
+  SCHEDULED
+  PUBLISHED
+  REJECTED
+  FAILED
+  SKIPPED
+}
+
+enum Platform {
+  INSTAGRAM
+  FACEBOOK
+  LINKEDIN
+  YOUTUBE
+  X
+  TIKTOK
+  THREADS
+}
+
+enum VariantFormat {
+  TEXT
+  IMAGE
+  CAROUSEL
+  SHORT_VIDEO
+  LONG_VIDEO
+}
+
+enum VideoSourceStatus {
+  DISCOVERED
+  VALIDATING
+  TRANSCRIBING
+  ANALYSING
+  READY
+  DUPLICATE
+  REJECTED
+  FAILED
+}
+
+enum VideoClipStatus {
+  CANDIDATE
+  SELECTED
+  RENDERED
+  REJECTED
+}
+
+enum PublicationStatus {
+  PENDING
+  SUBMITTED
+  SCHEDULED
+  PUBLISHED
+  FAILED
+}
+
+enum ApprovalMode {
+  MANUAL
+  HYBRID
+  AUTONOMOUS
+}
+
+enum AgentRunType {
+  RESEARCH
+  TREND_ANALYSIS
+  STRATEGY
+  COPYWRITING
+  VIDEO_ANALYSIS
+  IMAGE_GENERATION
+  EDITORIAL
+  FACT_CHECK
+  PERFORMANCE_ANALYSIS
+}
+
+enum InsightType {
+  TOPIC
+  FORMAT
+  PLATFORM
+  TIMING
+  HOOK
+  CAMPAIGN
+}
+
+model ResearchItem {
+  id                 String         @id @default(uuid()) @db.Uuid
+  title              String
+  url                String         @unique
+  sourceDomain       String
+  publishedAt        DateTime?
+  retrievedAt        DateTime       @default(now())
+  summary            String
+  category           String
+  sourceQualityScore Int
+  relevanceScore     Int
+  status             ResearchStatus @default(DISCOVERED)
+  claims             ContentClaim[]
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([status, retrievedAt])
+  @@map("research_items")
+}
+
+model Trend {
+  id                     String    @id @default(uuid()) @db.Uuid
+  fingerprint            String    @unique
+  title                  String
+  summary                String
+  angle                  String
+  researchItemIds        String[]
+  relevanceTo1122        Int
+  originalityOpportunity Int
+  educationalValue       Int
+  freshness              Int
+  audienceInterest       Int
+  saturation             Int
+  totalScore             Int
+  createdAt              DateTime  @default(now())
+  usedAt                 DateTime?
+
+  @@index([totalScore, createdAt])
+  @@map("trends")
+}
+
+model Content {
+  id               String             @id @default(uuid()) @db.Uuid
+  title            String?
+  contentType      ContentType
+  pillar           String
+  objective        String
+  sourceType       SourceType
+  sourceReference  String?
+  coreIdea         String
+  status           ContentStatus      @default(IDEA)
+  humanVoiceScore  Int?
+  originalityScore Int?
+  brandScore       Int?
+  factConfidence   Int?
+  editorialScore   Int?
+  riskLevel        String             @default("LOW")
+  variants         ContentVariant[]
+  revisions        ContentRevision[]
+  claims           ContentClaim[]
+  reviews          EditorialReview[]
+  dailyPlanSlots   DailyPlanSlot[]
+  embeddings       ContentEmbedding[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([status, createdAt])
+  @@index([pillar, createdAt])
+  @@map("content")
+}
+
+model ContentEmbedding {
+  id        String   @id @default(uuid()) @db.Uuid
+  contentId String   @db.Uuid
+  content   Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  kind      String
+  model     String
+  text      String
+  vector    Float[]
+  createdAt DateTime @default(now())
+
+  @@unique([contentId, kind, model])
+  @@index([kind, createdAt])
+  @@map("content_embeddings")
+}
+
+model ContentVariant {
+  id            String              @id @default(uuid()) @db.Uuid
+  contentId     String              @db.Uuid
+  content       Content             @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  platform      Platform
+  format        VariantFormat
+  title         String?
+  caption       String?
+  description   String?
+  hashtags      String[]
+  callToAction  String?
+  mediaAssetIds String[]
+  scheduledAt   DateTime?
+  publishedAt   DateTime?
+  publications  PostizPublication[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([contentId, platform])
+  @@map("content_variants")
+}
+
+model ContentRevision {
+  id        String   @id @default(uuid()) @db.Uuid
+  contentId String   @db.Uuid
+  content   Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  revision  Int
+  snapshot  Json
+  reason    String?
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@unique([contentId, revision])
+  @@map("content_revisions")
+}
+
+model ContentClaim {
+  id         String         @id @default(uuid()) @db.Uuid
+  contentId  String         @db.Uuid
+  content    Content        @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  claim      String
+  confidence Int
+  verifiedAt DateTime
+  sources    ResearchItem[]
+
+  @@index([contentId])
+  @@map("content_claims")
+}
+
+model MediaAsset {
+  id            String              @id @default(uuid()) @db.Uuid
+  kind          String
+  path          String
+  mimeType      String
+  sha256        String
+  width         Int?
+  height        Int?
+  durationMs    Int?
+  sourceAssetId String?             @db.Uuid
+  postizUploads PostizMediaUpload[]
+  isOriginal    Boolean             @default(false)
+  metadata      Json?
+  createdAt     DateTime            @default(now())
+
+  @@unique([sha256, path])
+  @@index([sourceAssetId])
+  @@map("media_assets")
+}
+
+model VideoSource {
+  id               String            @id @default(uuid()) @db.Uuid
+  originalFilename String
+  originalPath     String            @unique
+  sha256           String
+  status           VideoSourceStatus @default(DISCOVERED)
+  durationMs       Int?
+  width            Int?
+  height           Int?
+  language         String?
+  summary          String?
+  metadata         Json?
+  sidecar          Json?
+  clips            VideoClip[]
+  discoveredAt     DateTime          @default(now())
+  processedAt      DateTime?
+
+  @@index([status, discoveredAt])
+  @@index([sha256])
+  @@map("video_sources")
+}
+
+model VideoInboxObservation {
+  id          String   @id @default(uuid()) @db.Uuid
+  path        String   @unique
+  filename    String
+  size        BigInt
+  mtimeMs     BigInt
+  stableScans Int      @default(1)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@index([lastSeenAt])
+  @@map("video_inbox_observations")
+}
+
+model ImageInboxObservation {
+  id          String   @id @default(uuid()) @db.Uuid
+  path        String   @unique
+  filename    String
+  size        BigInt
+  mtimeMs     BigInt
+  stableScans Int      @default(1)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@index([lastSeenAt])
+  @@map("image_inbox_observations")
+}
+
+model VideoClip {
+  id                String          @id @default(uuid()) @db.Uuid
+  sourceId          String          @db.Uuid
+  source            VideoSource     @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  startMs           Int
+  endMs             Int
+  transcript        String
+  hook              String
+  hookScore         Int
+  independenceScore Int
+  clarityScore      Int
+  educationalScore  Int
+  relevanceScore    Int
+  originalityScore  Int
+  qualityScore      Int
+  totalScore        Int
+  status            VideoClipStatus @default(CANDIDATE)
+  derivativePath    String?
+  createdAt         DateTime        @default(now())
+
+  @@index([sourceId, totalScore])
+  @@map("video_clips")
+}
+
+model Campaign {
+  id           String      @id @default(uuid()) @db.Uuid
+  name         String
+  objective    String
+  priority     String
+  startsAt     DateTime
+  endsAt       DateTime
+  audience     String[]
+  callToAction String
+  status       String      @default("DRAFT")
+  dailyPlans   DailyPlan[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([status, startsAt, endsAt])
+  @@map("campaigns")
+}
+
+model DailyPlan {
+  id         String          @id @default(uuid()) @db.Uuid
+  planDate   DateTime        @unique @db.Date
+  target     Int             @default(3)
+  status     String          @default("DRAFT")
+  campaignId String?         @db.Uuid
+  campaign   Campaign?       @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  slots      DailyPlanSlot[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@map("daily_plans")
+}
+
+model DailyPlanSlot {
+  id          String    @id @default(uuid()) @db.Uuid
+  dailyPlanId String    @db.Uuid
+  dailyPlan   DailyPlan @relation(fields: [dailyPlanId], references: [id], onDelete: Cascade)
+  position    Int
+  purpose     String
+  contentId   String?   @db.Uuid
+  content     Content?  @relation(fields: [contentId], references: [id], onDelete: SetNull)
+  status      String    @default("OPEN")
+  skipReason  String?
+
+  @@unique([dailyPlanId, position])
+  @@map("daily_plan_slots")
+}
+
+model EditorialReview {
+  id                String              @id @default(uuid()) @db.Uuid
+  contentId         String              @db.Uuid
+  content           Content             @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  meaningfulness    Int
+  humanVoice        Int
+  originality       Int
+  brandAlignment    Int
+  factualConfidence Int
+  clarity           Int
+  platformFit       Int
+  totalScore        Int
+  decision          String
+  reviewer          String
+  feedback          EditorialFeedback[]
+  createdAt         DateTime            @default(now())
+
+  @@index([contentId, createdAt])
+  @@map("editorial_reviews")
+}
+
+model EditorialFeedback {
+  id        String          @id @default(uuid()) @db.Uuid
+  reviewId  String          @db.Uuid
+  review    EditorialReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reason    String
+  note      String?
+  createdAt DateTime        @default(now())
+
+  @@map("editorial_feedback")
+}
+
+model PostizPublication {
+  id                  String              @id @default(uuid()) @db.Uuid
+  variantId           String              @db.Uuid
+  variant             ContentVariant      @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  idempotencyKey      String              @unique
+  postizPostId        String?
+  postizIntegrationId String?
+  platform            Platform
+  status              PublicationStatus   @default(PENDING)
+  scheduledAt         DateTime?
+  publishedAt         DateTime?
+  lastSyncAt          DateTime?
+  lastError           String?
+  requestSnapshot     Json?
+  metrics             MetricSnapshot[]
+  uploads             PostizMediaUpload[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@index([status, lastSyncAt])
+  @@map("postiz_publications")
+}
+
+model PostizMediaUpload {
+  id              String            @id @default(uuid()) @db.Uuid
+  publicationId   String            @db.Uuid
+  publication     PostizPublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  mediaAssetId    String            @db.Uuid
+  mediaAsset      MediaAsset        @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  postizMediaId   String
+  postizMediaPath String
+  createdAt       DateTime          @default(now())
+
+  @@unique([publicationId, mediaAssetId])
+  @@map("postiz_media_uploads")
+}
+
+model MetricSnapshot {
+  id             String            @id @default(uuid()) @db.Uuid
+  publicationId  String            @db.Uuid
+  publication    PostizPublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  capturedAt     DateTime          @default(now())
+  rawData        Json
+  impressions    Int?
+  reach          Int?
+  views          Int?
+  likes          Int?
+  comments       Int?
+  shares         Int?
+  saves          Int?
+  watchTimeMs    Int?
+  completionRate Float?
+  clicks         Int?
+  followers      Int?
+
+  @@index([publicationId, capturedAt])
+  @@map("metric_snapshots")
+}
+
+model MarketingInsight {
+  id         String      @id @default(uuid()) @db.Uuid
+  type       InsightType
+  statement  String
+  confidence Int
+  sampleSize Int
+  validFrom  DateTime    @default(now())
+  validUntil DateTime?
+  evidence   Json?
+
+  @@index([type, validFrom])
+  @@map("marketing_insights")
+}
+
+model AgentRun {
+  id              String       @id @default(uuid()) @db.Uuid
+  type            AgentRunType
+  startedAt       DateTime     @default(now())
+  completedAt     DateTime?
+  status          String
+  inputReference  String?
+  outputReference String?
+  error           String?
+  metadata        Json?
+
+  @@index([type, startedAt])
+  @@map("agent_runs")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actor      String
+  action     String
+  entityType String
+  entityId   String?
+  before     Json?
+  after      Json?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@map("audit_logs")
+}
+
+model Setting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
+
+model AdminUser {
+  id                 String         @id @default(uuid()) @db.Uuid
+  email              String         @unique
+  displayName        String
+  passwordHash       String
+  role               String         @default("ADMIN")
+  active             Boolean        @default(true)
+  mustChangePassword Boolean        @default(true)
+  sessions           AdminSession[]
+  lastLoginAt        DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([active, email])
+  @@map("admin_users")
+}
+
+model AdminSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  tokenHash  String    @unique
+  userId     String    @db.Uuid
+  user       AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  lastSeenAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}

@@ -1,0 +1,9 @@
+{
+  "id": "youtube-thumbnail",
+  "width": 1280,
+  "height": 720,
+  "safeArea": { "top": 48, "right": 64, "bottom": 64, "left": 64 },
+  "logo": { "anchor": "bottom-right", "width": 180, "margin": 48 },
+  "textArea": { "x": 72, "y": 64, "width": 900, "height": 480 },
+  "typography": { "headline": "headline", "body": "body" }
+}

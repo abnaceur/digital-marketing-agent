@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Video Analysis'
+  short_description: 'Understand source videos and identify strong clips'
+  default_prompt: 'Use $video-analysis to analyze this registered source video.'

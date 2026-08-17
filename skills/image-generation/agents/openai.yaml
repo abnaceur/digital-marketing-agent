@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Image Generation'
+  short_description: 'Create imagery with deterministic 1122 branding'
+  default_prompt: 'Use $image-generation to create a visual for this content.'

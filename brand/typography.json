@@ -1,0 +1,24 @@
+{
+  "configured": true,
+  "source": "../1122-profile/1122-site/styles/globals.css and tailwind.config.js",
+  "families": {
+    "primary": "Inter",
+    "heading": "Space Grotesk",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "weights": {
+    "regular": 400,
+    "medium": 500,
+    "bold": 700
+  },
+  "scale": {
+    "headline": 60,
+    "body": 16
+  },
+  "fallbacks": {
+    "heading": ["sans-serif"],
+    "body": ["sans-serif"],
+    "mono": ["monospace"]
+  }
+}

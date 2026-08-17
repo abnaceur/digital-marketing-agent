@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Trend Analysis'
+  short_description: 'Score trends for relevance and original value'
+  default_prompt: 'Use $trend-analysis to rank today’s research for 1122.'

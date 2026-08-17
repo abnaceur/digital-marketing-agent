@@ -1,0 +1,4 @@
+interface:
+  display_name: '1122 Copywriting'
+  short_description: 'Write human platform-native 1122 content'
+  default_prompt: 'Use $copywriting to draft platform variants for this idea.'

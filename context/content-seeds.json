@@ -1,0 +1,23 @@
+[
+  {
+    "id": "judgment-after-generation",
+    "coreIdea": "When AI can produce a first implementation quickly, the builder's work becomes easier to see in the questions asked, evidence checked, tests designed, failures investigated, and revisions made.",
+    "pillar": "BUILDERS",
+    "objective": "EDUCATE",
+    "score": 88
+  },
+  {
+    "id": "learning-in-ambiguity",
+    "coreIdea": "A useful learning project should leave enough ambiguity for the learner to decide what matters, find evidence, choose an approach, test it, and explain what changed after failure.",
+    "pillar": "LEARNING",
+    "objective": "EXPLAIN_1122_PRACTICE",
+    "score": 86
+  },
+  {
+    "id": "questions-as-builder-output",
+    "coreIdea": "A better question is part of the output of building: it narrows uncertainty, exposes assumptions, and determines which evidence or experiment should come next.",
+    "pillar": "QUESTIONS",
+    "objective": "DEVELOP_BUILDER_JUDGMENT",
+    "score": 84
+  }
+]

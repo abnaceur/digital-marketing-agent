@@ -1,0 +1,51 @@
+{
+  "name": "@1122/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./image-inbox": {
+      "types": "./src/image-inbox.ts",
+      "default": "./dist/image-inbox.js"
+    },
+    "./image-generation": {
+      "types": "./src/image-generation.ts",
+      "default": "./dist/image-generation.js"
+    },
+    "./video-inbox": {
+      "types": "./src/video-inbox.ts",
+      "default": "./dist/video-inbox.js"
+    },
+    "./video-long-form": {
+      "types": "./src/video-long-form.ts",
+      "default": "./dist/video-long-form.js"
+    },
+    "./video-transcription": {
+      "types": "./src/video-transcription.ts",
+      "default": "./dist/video-transcription.js"
+    },
+    "./video-analysis": {
+      "types": "./src/video-analysis.ts",
+      "default": "./dist/video-analysis.js"
+    },
+    "./video-rendering": {
+      "types": "./src/video-rendering.ts",
+      "default": "./dist/video-rendering.js"
+    }
+  },
+  "dependencies": {
+    "@1122/ai": "workspace:*",
+    "@1122/database": "workspace:*",
+    "@1122/media": "workspace:*"
+  },
+  "scripts": {
+    "dev": "cd ../.. && tsx watch apps/worker/src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "cd ../.. && node apps/worker/dist/index.js"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}

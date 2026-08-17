@@ -1,0 +1,300 @@
+name: 1122-marketing-agent
+
+services:
+  marketing-postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: marketing
+      POSTGRES_PASSWORD: ${MARKETING_DB_PASSWORD:?Run scripts/setup.sh to generate local secrets}
+      POSTGRES_DB: marketing_agent
+    ports: ['5433:5432']
+    volumes: ['marketing-postgres-data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U marketing -d marketing_agent']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  temporal-postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal
+    volumes: ['temporal-postgres-data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U temporal']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  temporal-elasticsearch:
+    image: elasticsearch:7.17.27
+    restart: unless-stopped
+    environment:
+      cluster.routing.allocation.disk.threshold_enabled: 'true'
+      cluster.routing.allocation.disk.watermark.low: 512mb
+      cluster.routing.allocation.disk.watermark.high: 256mb
+      cluster.routing.allocation.disk.watermark.flood_stage: 128mb
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms256m -Xmx256m
+      xpack.security.enabled: 'false'
+    volumes: ['temporal-elasticsearch-data:/usr/share/elasticsearch/data']
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'curl -fsS "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s" || exit 1',
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  temporal:
+    image: temporalio/auto-setup:1.28.1
+    restart: unless-stopped
+    depends_on:
+      temporal-postgres: { condition: service_healthy }
+      temporal-elasticsearch: { condition: service_healthy }
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal
+      POSTGRES_SEEDS: temporal-postgres
+      DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/development-sql.yaml
+      ENABLE_ES: 'true'
+      ES_SEEDS: temporal-elasticsearch
+      ES_VERSION: v7
+      TEMPORAL_NAMESPACE: default
+    ports: ['127.0.0.1:7233:7233']
+    volumes: ['./dynamicconfig:/etc/temporal/config/dynamicconfig:ro']
+    healthcheck:
+      test: ['CMD-SHELL', 'temporal operator cluster health --address $$(hostname -i):7233']
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  temporal-ui:
+    image: temporalio/ui:2.34.0
+    restart: unless-stopped
+    depends_on:
+      temporal: { condition: service_healthy }
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:4101
+    ports: ['127.0.0.1:${TEMPORAL_UI_PORT:-8088}:8080']
+
+  postiz-postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postiz-user
+      POSTGRES_PASSWORD: ${POSTIZ_DB_PASSWORD:?Run scripts/setup.sh to generate Postiz secrets}
+      POSTGRES_DB: postiz-db-local
+    volumes: ['postiz-postgres-data:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postiz-user -d postiz-db-local']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  postiz-redis:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes: ['postiz-redis-data:/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  postiz:
+    image: ${POSTIZ_BRANDED_IMAGE:-1122/postiz:v2.22.1-1122}
+    build:
+      context: .
+      dockerfile: docker/postiz/Dockerfile
+      args:
+        POSTIZ_UPSTREAM_IMAGE: ${POSTIZ_UPSTREAM_IMAGE:-ghcr.io/gitroomhq/postiz-app:v2.22.1}
+    restart: unless-stopped
+    environment:
+      MAIN_URL: ${POSTIZ_MAIN_URL:-http://localhost:4007}
+      FRONTEND_URL: ${POSTIZ_MAIN_URL:-http://localhost:4007}
+      NEXT_PUBLIC_BACKEND_URL: ${POSTIZ_MAIN_URL:-http://localhost:4007}/api
+      BACKEND_INTERNAL_URL: http://localhost:3000
+      JWT_SECRET: ${POSTIZ_JWT_SECRET:?Run scripts/setup.sh to generate Postiz secrets}
+      DATABASE_URL: postgresql://postiz-user:${POSTIZ_DB_PASSWORD}@postiz-postgres:5432/postiz-db-local
+      REDIS_URL: redis://postiz-redis:6379
+      TEMPORAL_ADDRESS: temporal:7233
+      IS_GENERAL: 'true'
+      DISABLE_REGISTRATION: ${POSTIZ_DISABLE_REGISTRATION:-false}
+      NOT_SECURED: ${POSTIZ_NOT_SECURED:-}
+      RUN_CRON: 'true'
+      STORAGE_PROVIDER: local
+      UPLOAD_DIRECTORY: /uploads
+      NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
+      API_LIMIT: ${POSTIZ_API_LIMIT:-90}
+      NX_ADD_PLUGINS: 'false'
+      X_API_KEY: ${X_API_KEY:-}
+      X_API_SECRET: ${X_API_SECRET:-}
+      LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
+      LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
+      FACEBOOK_APP_ID: ${FACEBOOK_APP_ID:-}
+      FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+      THREADS_APP_ID: ${THREADS_APP_ID:-}
+      THREADS_APP_SECRET: ${THREADS_APP_SECRET:-}
+      YOUTUBE_CLIENT_ID: ${YOUTUBE_CLIENT_ID:-}
+      YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:-}
+      TIKTOK_CLIENT_ID: ${TIKTOK_CLIENT_ID:-}
+      TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
+      OPENAI_API_KEY: ${POSTIZ_OPENAI_API_KEY:-}
+    volumes:
+      - postiz-config:/config
+      - postiz-uploads:/uploads
+    ports: ['${POSTIZ_BIND_ADDRESS:-127.0.0.1}:4007:5000']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const r=require('http').get('http://localhost:5000/',res=>process.exit(res.statusCode<500?0:1));r.on('error',()=>process.exit(1));r.setTimeout(4000,()=>{r.destroy();process.exit(1)})",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      postiz-postgres: { condition: service_healthy }
+      postiz-redis: { condition: service_healthy }
+      temporal: { condition: service_healthy }
+
+  marketing-minio:
+    image: minio/minio:RELEASE.2025-02-07T23-21-09Z
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-marketing-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-marketing-local-secret}
+    ports: ['9000:9000', '9001:9001']
+    volumes: ['marketing-minio-data:/data']
+
+  marketing-api:
+    profiles: ['app']
+    image: 1122/marketing-api:0.1.0
+    build: { context: ., dockerfile: docker/Dockerfile, target: api }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MARKETING_DATABASE_URL: postgresql://marketing:${MARKETING_DB_PASSWORD}@marketing-postgres:5432/marketing_agent
+      TEMPORAL_ADDRESS: temporal:7233
+      POSTIZ_URL: http://postiz:5000/api/public/v1
+      # The API exposes the shared Codex device-login flow from Settings.
+      OPENAI_API_KEY: ''
+    depends_on:
+      marketing-postgres: { condition: service_healthy }
+      temporal: { condition: service_healthy }
+    volumes:
+      - ./materials:/app/materials
+      - ./generated:/app/generated
+      - marketing-codex-auth:/root/.codex
+    ports: ['4100:4100']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:4100/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  marketing-worker:
+    profiles: ['legacy-worker']
+    build: { context: ., dockerfile: docker/Dockerfile, target: worker }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MARKETING_DATABASE_URL: postgresql://marketing:${MARKETING_DB_PASSWORD}@marketing-postgres:5432/marketing_agent
+      POSTIZ_URL: http://postiz:5000/api/public/v1
+      # Marketing inference must use the mounted ChatGPT-authenticated Codex CLI session.
+      # Override any value inherited from .env so direct OpenAI API adapters fail closed.
+      OPENAI_API_KEY: ''
+    volumes:
+      - ./materials:/app/materials
+      - ./generated:/app/generated
+      - marketing-codex-auth:/root/.codex
+    depends_on:
+      marketing-postgres: { condition: service_healthy }
+
+  marketing-orchestrator:
+    profiles: ['app']
+    image: 1122/marketing-orchestrator:0.1.0
+    build: { context: ., dockerfile: docker/Dockerfile, target: orchestrator }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MARKETING_DATABASE_URL: postgresql://marketing:${MARKETING_DB_PASSWORD}@marketing-postgres:5432/marketing_agent
+      TEMPORAL_ADDRESS: temporal:7233
+      POSTIZ_URL: http://postiz:5000/api/public/v1
+      # Marketing inference must use the mounted ChatGPT-authenticated Codex CLI session.
+      # Override any value inherited from .env so direct OpenAI API adapters fail closed.
+      OPENAI_API_KEY: ''
+    volumes:
+      - ./materials:/app/materials
+      - ./generated:/app/generated
+      - marketing-codex-auth:/root/.codex
+    depends_on:
+      temporal: { condition: service_healthy }
+      marketing-postgres: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const s=require('net').connect(7233,'temporal',()=>{s.end();process.exit(0)});s.setTimeout(3000,()=>process.exit(1));s.on('error',()=>process.exit(1))",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  marketing-admin:
+    profiles: ['app']
+    image: 1122/marketing-admin:0.1.0
+    build: { context: ., dockerfile: docker/Dockerfile, target: admin }
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:4100
+      VITE_POSTIZ_ADMIN_URL: ${POSTIZ_MAIN_URL:-http://localhost:4007}
+    ports: ['4101:4101']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:4101').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  marketing-codex-auth:
+  marketing-postgres-data:
+  temporal-postgres-data:
+  temporal-elasticsearch-data:
+  marketing-minio-data:
+  postiz-postgres-data:
+  postiz-redis-data:
+  postiz-config:
+  postiz-uploads:

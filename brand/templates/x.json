@@ -1,0 +1,9 @@
+{
+  "id": "x",
+  "width": 1600,
+  "height": 900,
+  "safeArea": { "top": 72, "right": 80, "bottom": 72, "left": 80 },
+  "logo": { "anchor": "bottom-right", "width": 180, "margin": 64 },
+  "textArea": { "x": 96, "y": 96, "width": 1200, "height": 600 },
+  "typography": { "headline": "headline", "body": "body" }
+}

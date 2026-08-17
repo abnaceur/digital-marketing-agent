@@ -1,0 +1,159 @@
+/* --1122-theme: branded */
+:root {
+  color-scheme: dark;
+  --1122-midnight-black: #0B0B0F;
+  --1122-electric-blue: #1E6BFF;
+  --1122-neon-cyan: #00E5FF;
+  --1122-slate-gray: #2A2A35;
+  --1122-soft-white: #F7F8FA;
+}
+
+:root .dark,
+:root .light {
+  color-scheme: dark;
+  --new-back-drop: #0B0B0F;
+  --new-settings: #2A2A35;
+  --new-border: #2A2A35;
+  --new-bgColor: #0B0B0F;
+  --new-bgColorInner: #0B0B0F;
+  --new-sep: #2A2A35;
+  --new-bgLineColor: #2A2A35;
+  --new-textItemFocused: #F7F8FA;
+  --new-textItemBlur: #F7F8FA;
+  --new-boxFocused: #F7F8FA;
+  --new-textColor: 247 248 250;
+  --new-blockSeparator: #2A2A35;
+  --new-btn-simple: #2A2A35;
+  --new-btn-text: #F7F8FA;
+  --new-btn-primary: #1E6BFF;
+  --new-ai-btn: #00E5FF;
+  --new-box-hover: #2A2A35;
+  --new-table-border: #2A2A35;
+  --new-table-header: #0B0B0F;
+  --new-table-text: #F7F8FA;
+  --new-table-text-focused: #00E5FF;
+  --new-small-strips: #2A2A35;
+  --new-big-strips: #0B0B0F;
+  --new-col-color: #2A2A35;
+  --new-menu-dots: #F7F8FA;
+  --new-menu-hover: #F7F8FA;
+  --color-primary: #0B0B0F;
+  --color-secondary: #0B0B0F;
+  --color-text: #F7F8FA;
+  --color-third: #0B0B0F;
+  --color-forth: #1E6BFF;
+  --color-fifth: #2A2A35;
+  --color-sixth: #2A2A35;
+  --color-seventh: #1E6BFF;
+  --color-gray: #F7F8FA;
+  --color-input: #2A2A35;
+  --color-input-text: #F7F8FA;
+  --color-table-border: #2A2A35;
+  --color-custom4: #1E6BFF;
+  --color-custom7: #1E6BFF;
+  --color-custom28: #00E5FF;
+  --color-custom29: #0B0B0F;
+  --color-custom30: #1E6BFF;
+  --color-custom41: #00E5FF;
+  --color-custom45: #1E6BFF;
+  --color-custom50: #1E6BFF;
+  --color-custom51: #1E6BFF;
+  --color-modalCustom: #0B0B0F;
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea {
+  font-family: "Inter", sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: "Space Grotesk", sans-serif;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: "JetBrains Mono", monospace;
+}
+
+body {
+  background-color: #0B0B0F !important;
+  color: #F7F8FA;
+}
+
+::selection {
+  background: #1E6BFF;
+  color: #F7F8FA;
+}
+
+:focus-visible {
+  outline: 2px solid #00E5FF !important;
+  outline-offset: 2px !important;
+}
+
+svg.mt-\[8px\][viewBox="0 0 60 60"],
+svg[viewBox="0 0 101 33"] {
+  background: transparent url("/1122-logo.svg") center / contain no-repeat;
+}
+
+svg.mt-\[8px\][viewBox="0 0 60 60"] > *,
+svg[viewBox="0 0 101 33"] > * {
+  opacity: 0 !important;
+}
+
+/* Upstream still uses a few arbitrary Tailwind colors outside its theme tokens. */
+[class*="bg-[#612BD3]"],
+[class*="bg-[#612bd3]"],
+[class*="bg-[#612AD5]"],
+[class*="bg-[#4f46e5]"],
+[class*="bg-[#D82D7E]"] {
+  background-color: #1E6BFF !important;
+}
+
+[class*="text-[#612BD3]"],
+[class*="text-[#612bd3]"],
+[class*="text-[#612AD5]"] {
+  color: #1E6BFF !important;
+}
+
+[class*="text-[#FC69FF]"] {
+  color: #00E5FF !important;
+}
+
+[class*="border-[#612BD3]"],
+[class*="border-[#612bd3]"],
+[class*="border-[#612AD5]"] {
+  border-color: #1E6BFF !important;
+}
+
+[class*="border-[#FC69FF]"] {
+  border-color: #00E5FF !important;
+}
+
+[fill="#612BD3"],
+[fill="#612bd3"],
+[fill="#612AD5"] {
+  fill: #1E6BFF !important;
+}
+
+[stroke="#612BD3"],
+[stroke="#612bd3"],
+[stroke="#612AD5"] {
+  stroke: #1E6BFF !important;
+}
+
+[fill="#FC69FF"],
+[stroke="#FC69FF"] {
+  fill: #00E5FF !important;
+  stroke: #00E5FF !important;
+}

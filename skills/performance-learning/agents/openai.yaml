@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Performance Learning'
+  short_description: 'Turn sufficient metrics into cautious insights'
+  default_prompt: 'Use $performance-learning to analyze recent content performance.'

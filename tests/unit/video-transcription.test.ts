@@ -1,11 +1,10 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type OpenAI from 'openai';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OpenAITranscriber, type VideoTranscriber } from '../../packages/ai/src/index.js';
 import {
   processPendingTranscriptions,
+  readTranscriptSidecar,
   type VideoTranscriptionDependencies,
   type VideoTranscriptionRepository,
 } from '../../apps/worker/src/video-transcription.js';
@@ -17,15 +16,19 @@ afterEach(async () => {
   );
 });
 
-describe('video transcription', () => {
-  it('writes timestamped transcripts, verifies the original, and advances to analysis', async () => {
-    const markComplete = vi.fn(async () => undefined);
-    const repository: VideoTranscriptionRepository = {
-      loadPending: async () => [{ id: 'source-1', originalPath: '/inbox/talk.mp4', sha256: 'abc' }],
-      markTranscribing: vi.fn(async () => undefined),
-      markComplete,
-      markFailed: vi.fn(async () => undefined),
-    };
+function repository(overrides: Partial<VideoTranscriptionRepository> = {}) {
+  return {
+    loadPending: async () => [{ id: 'source-1', originalPath: '/inbox/talk.mp4', sha256: 'abc' }],
+    markTranscribing: vi.fn(async () => undefined),
+    markComplete: vi.fn(async () => undefined),
+    markWaiting: vi.fn(async () => undefined),
+    markFailed: vi.fn(async () => undefined),
+    ...overrides,
+  } satisfies VideoTranscriptionRepository;
+}
+
+describe('video transcription import', () => {
+  it('writes a supplied timestamped transcript, verifies the original, and advances to analysis', async () => {
     const transcript = {
       language: 'en',
       text: 'Questions expose how a builder thinks.',
@@ -33,83 +36,91 @@ describe('video transcription', () => {
         { start: 2.1, end: 5.4, text: 'Questions expose how a builder thinks.', speaker: 'A' },
       ],
     };
-    const transcriber: VideoTranscriber = { transcribe: vi.fn(async () => transcript) };
+    const repo = repository();
     const dependencies: VideoTranscriptionDependencies = {
-      repository,
-      transcriber,
-      extractAudio: vi.fn(async () => undefined),
+      repository: repo,
+      readTranscript: vi.fn(async () => transcript),
       assertUnchanged: vi.fn(async () => undefined),
       writeTranscript: vi.fn(async () => undefined),
-      removeTemporary: vi.fn(async () => undefined),
       mediaRoot: '/media',
-      generatedRoot: '/generated',
     };
     const result = await processPendingTranscriptions(5, dependencies);
-    expect(result).toEqual({ considered: 1, completed: 1, failed: 0 });
+    expect(result).toEqual({ considered: 1, completed: 1, waiting: 0, failed: 0 });
     expect(dependencies.writeTranscript).toHaveBeenCalledWith(
       '/media/videos/transcripts/source-1.json',
       transcript,
     );
     expect(dependencies.assertUnchanged).toHaveBeenCalledWith('/inbox/talk.mp4', 'abc');
-    expect(markComplete).toHaveBeenCalledWith(
+    expect(repo.markComplete).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'source-1', language: 'en' }),
     );
   });
 
-  it('marks a failed transcription and still removes temporary audio', async () => {
-    const markFailed = vi.fn(async () => undefined);
-    const removeTemporary = vi.fn(async () => undefined);
-    const repository: VideoTranscriptionRepository = {
-      loadPending: async () => [{ id: 'source-1', originalPath: '/inbox/talk.mp4', sha256: 'abc' }],
-      markTranscribing: vi.fn(async () => undefined),
-      markComplete: vi.fn(async () => undefined),
-      markFailed,
-    };
+  it('marks malformed transcript data as failed', async () => {
+    const repo = repository();
     const dependencies: VideoTranscriptionDependencies = {
-      repository,
-      transcriber: {
-        transcribe: vi.fn(async () => Promise.reject(new Error('transcription unavailable'))),
-      },
-      extractAudio: vi.fn(async () => undefined),
+      repository: repo,
+      readTranscript: vi.fn(async () => Promise.reject(new Error('invalid transcript'))),
       assertUnchanged: vi.fn(async () => undefined),
       writeTranscript: vi.fn(async () => undefined),
-      removeTemporary,
       mediaRoot: '/media',
-      generatedRoot: '/generated',
     };
-    await expect(processPendingTranscriptions(5, dependencies)).resolves.toMatchObject({
+    await expect(processPendingTranscriptions(5, dependencies)).resolves.toEqual({
+      considered: 1,
+      completed: 0,
+      waiting: 0,
       failed: 1,
     });
-    expect(markFailed).toHaveBeenCalledWith('source-1', 'transcription unavailable');
-    expect(removeTemporary).toHaveBeenCalledOnce();
+    expect(repo.markFailed).toHaveBeenCalledWith('source-1', 'invalid transcript');
   });
 
-  it('maps diarized OpenAI segments and rejects timestamp-incompatible models', async () => {
-    const path = await mkdtemp(join(tmpdir(), '1122-transcription-'));
-    temporaryPaths.push(path);
-    const audioPath = join(path, 'audio.m4a');
-    await writeFile(audioPath, 'audio');
-    const create = vi.fn(async () => ({
-      text: 'Build, test, explain.',
-      segments: [{ start: 0.2, end: 2.5, text: ' Build, test, explain. ', speaker: 'A' }],
-    }));
-    const client = { audio: { transcriptions: { create } } } as unknown as OpenAI;
-    const transcriber = new OpenAITranscriber({ client, model: 'gpt-4o-transcribe-diarize' });
-    await expect(transcriber.transcribe(audioPath)).resolves.toEqual({
-      language: 'unknown',
+  it('waits without failing when the timestamped transcript sidecar is absent', async () => {
+    const directory = await mkdtemp(join(tmpdir(), '1122-transcription-'));
+    temporaryPaths.push(directory);
+    const repo = repository({
+      loadPending: async () => [
+        { id: 'source-1', originalPath: join(directory, 'talk.mp4'), sha256: 'abc' },
+      ],
+    });
+    const dependencies: VideoTranscriptionDependencies = {
+      repository: repo,
+      readTranscript: readTranscriptSidecar,
+      assertUnchanged: vi.fn(async () => undefined),
+      writeTranscript: vi.fn(async () => undefined),
+      mediaRoot: '/media',
+    };
+    await expect(processPendingTranscriptions(5, dependencies)).resolves.toEqual({
+      considered: 1,
+      completed: 0,
+      waiting: 1,
+      failed: 0,
+    });
+    expect(repo.markWaiting).toHaveBeenCalledWith(
+      'source-1',
+      expect.stringContaining('talk.transcript.json'),
+    );
+    expect(repo.markFailed).not.toHaveBeenCalled();
+  });
+
+  it('normalizes a timestamped JSON sidecar without modifying the video', async () => {
+    const directory = await mkdtemp(join(tmpdir(), '1122-transcription-'));
+    temporaryPaths.push(directory);
+    const videoPath = join(directory, 'talk.mp4');
+    await writeFile(videoPath, 'original-video');
+    await writeFile(
+      join(directory, 'talk.transcript.json'),
+      JSON.stringify({
+        language: 'en',
+        text: '',
+        segments: [{ start: 0.2, end: 2.5, text: ' Build, test, explain. ', speaker: 'A' }],
+      }),
+    );
+    await expect(
+      readTranscriptSidecar({ id: 'source-1', originalPath: videoPath, sha256: 'abc' }),
+    ).resolves.toEqual({
+      language: 'en',
       text: 'Build, test, explain.',
       segments: [{ start: 0.2, end: 2.5, text: 'Build, test, explain.', speaker: 'A' }],
     });
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        model: 'gpt-4o-transcribe-diarize',
-        response_format: 'diarized_json',
-        chunking_strategy: 'auto',
-      }),
-    );
-    const incompatible = new OpenAITranscriber({ client, model: 'gpt-4o-mini-transcribe' });
-    await expect(incompatible.transcribe(audioPath)).rejects.toThrow(
-      /cannot provide required segment timestamps/,
-    );
   });
 });

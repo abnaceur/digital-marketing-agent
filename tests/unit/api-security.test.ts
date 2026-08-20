@@ -31,6 +31,7 @@ describe('admin API security', () => {
 
   it('never exposes arbitrary or secret setting keys to mutation', () => {
     expect(safeSettingsKey('daily_content_target')).toBe(true);
+    expect(safeSettingsKey('content_channels')).toBe(true);
     expect(safeSettingsKey('POSTIZ_API_KEY')).toBe(false);
     expect(safeSettingsKey('database_password')).toBe(false);
   });

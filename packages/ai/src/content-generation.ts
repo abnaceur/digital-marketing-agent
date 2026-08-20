@@ -1,3 +1,4 @@
+import type { Platform } from '@1122/shared';
 import { checkHumanVoice } from './voice-checker.js';
 import type {
   ContentGenerationInput,
@@ -13,7 +14,9 @@ export interface ContentDraftRecord {
   pillar: string;
   objective: string;
   sourceType: string;
+  targetPlatforms: Platform[];
   sourceReference?: string;
+  coverMode?: 'NONE' | 'GENERATED';
   sources: ContentSource[];
   recentCaptions: string[];
   suggestedScheduledAt?: Date;
@@ -97,7 +100,7 @@ export class ContentGenerationService {
 }
 
 export function validateGeneration(draft: ContentDraftRecord, generated: GeneratedContent): void {
-  const expected = new Set(platformsFor(draft.sourceType));
+  const expected = new Set(draft.targetPlatforms);
   const actual = new Set(generated.variants.map((variant) => variant.platform));
   if (actual.size !== generated.variants.length) throw new Error('Duplicate platform variant');
   if (expected.size !== actual.size || [...expected].some((platform) => !actual.has(platform))) {
@@ -110,6 +113,14 @@ export function validateGeneration(draft: ContentDraftRecord, generated: Generat
     }
   }
   for (const variant of generated.variants) {
+    if (draft.coverMode === 'GENERATED' && variant.format !== 'IMAGE') {
+      throw new Error(
+        `Generated cover request produced a non-image variant for ${variant.platform}`,
+      );
+    }
+    if (draft.coverMode === 'NONE' && variant.format !== 'TEXT') {
+      throw new Error(`No-cover request produced a media variant for ${variant.platform}`);
+    }
     if (draft.sourceType === 'VIDEO' && variant.format !== 'SHORT_VIDEO') {
       throw new Error(`Video source produced a non-short variant for ${variant.platform}`);
     }
@@ -129,14 +140,10 @@ function toGenerationInput(draft: ContentDraftRecord, context: string): ContentG
     objective: draft.objective,
     sourceType: draft.sourceType,
     ...(draft.sourceReference ? { sourceReference: draft.sourceReference } : {}),
-    requestedPlatforms: platformsFor(draft.sourceType),
+    ...(draft.coverMode ? { coverMode: draft.coverMode } : {}),
+    requestedPlatforms: draft.targetPlatforms,
     context,
     sources: draft.sources,
     recentCaptions: draft.recentCaptions,
   };
-}
-
-function platformsFor(sourceType: string): ContentGenerationInput['requestedPlatforms'] {
-  if (sourceType === 'VIDEO') return ['INSTAGRAM', 'LINKEDIN', 'YOUTUBE', 'TIKTOK'];
-  return ['INSTAGRAM', 'LINKEDIN', 'X'];
 }

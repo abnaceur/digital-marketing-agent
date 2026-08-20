@@ -30,5 +30,6 @@ export function safeSettingsKey(key: string): boolean {
     'research_sources',
     'publishing_preferences',
     'content_pillars',
+    'content_channels',
   ].includes(key);
 }

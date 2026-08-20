@@ -36,16 +36,18 @@ codex login --device-auth
 
 The script can also create `.env` and securely prompt for the missing administrator password when run interactively. It generates other untracked local secrets, reuses verified local images, retries transient registry failures, starts PostgreSQL, Temporal, MinIO, and pinned upstream Postiz, provisions and verifies the configured Postiz administrator, installs dependencies, deploys migrations, seeds settings, checks storage/Postiz, starts the application services, and installs Temporal schedules. It never prints credentials.
 
-The content, fact-check, editorial, and video-analysis engine runs `codex exec --json` using the cached ChatGPT device login. Machine-readable event streams are retained under `generated/ai-runs/` and referenced from content revisions and audit/AgentRun metadata. The Compose marketing services explicitly blank `OPENAI_API_KEY`, so these workflows cannot fall back to direct API billing.
+All model work runs through `codex exec --json` using the cached ChatGPT device login. That includes content, fact-checking, editorial review, video analysis, and underlying image generation through Codex's built-in image tool. Machine-readable event streams are retained under `generated/ai-runs/` and referenced from content revisions and audit/AgentRun metadata. The project has no direct OpenAI SDK dependency or API-key configuration.
 
 Then:
 
 1. Open Marketing Intelligence at `http://localhost:4101`, sign in with `MARKETING_ADMIN_EMAIL` and the initial password, then replace that password when prompted. Browser sessions use an HttpOnly cookie; the password and session token are never stored in browser storage.
 2. Open Postiz at `http://localhost:4007` and sign in with the administrator configured in `.env`. Change any temporary bootstrap password immediately.
-3. Set `POSTIZ_DISABLE_REGISTRATION=true`, recreate Postiz, configure provider OAuth apps, and connect the desired social accounts inside Postiz.
+3. Set `POSTIZ_DISABLE_REGISTRATION=true`, recreate Postiz, configure provider OAuth apps, and connect the desired social accounts inside Postiz. For Meta's direct Instagram Login flow, set `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` from **Instagram > API setup**, then choose **Instagram (Standalone)** in Postiz; the Facebook-linked Instagram option uses the separate `FACEBOOK_APP_ID` and `FACEBOOK_APP_SECRET` values.
 4. Create a Postiz API key under Settings > Developers, put it in untracked `.env`, and run `pnpm postiz:test`.
 5. Review the imported 1122 brand values and canonical logo in `brand/`. Override `BRAND_LOGO_PATH` only when the team approves a replacement asset.
 6. Keep `POSTIZ_SUBMISSION_ENABLED=false` until dry-run output and review controls are verified. Production V0.1 uses `APPROVAL_MODE=MANUAL`.
+
+For video processing, place a timestamped transcript beside each source video as `<video-basename>.transcript.json`. The file must contain `language`, `text`, and ordered `segments` with `start`, `end`, `text`, and optional `speaker` fields. Codex CLI accepts image but not audio input, so the pipeline waits for this sidecar instead of using a direct transcription API.
 
 The Content Review page can start a single on-demand post workflow. The requested post is generated
 and then passes originality, media, fact, brand, and editorial gates before it enters `REVIEW`.

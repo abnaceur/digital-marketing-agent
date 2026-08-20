@@ -29,6 +29,17 @@ await prisma.setting.upsert({
   create: { key: 'daily_content_target', value: 3 },
 });
 await prisma.setting.upsert({
+  where: { key: 'content_channels' },
+  update: {},
+  create: {
+    key: 'content_channels',
+    value: {
+      standard: ['INSTAGRAM', 'LINKEDIN', 'X'],
+      video: ['INSTAGRAM', 'LINKEDIN', 'YOUTUBE', 'TIKTOK'],
+    },
+  },
+});
+await prisma.setting.upsert({
   where: { key: 'quality_thresholds' },
   update: {},
   create: {

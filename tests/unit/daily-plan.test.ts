@@ -121,6 +121,38 @@ describe('daily planning', () => {
     expect(draft?.slots).toHaveLength(3);
   });
 
+  it('uses the active campaign cadence and keeps campaign work in smaller plans', async () => {
+    let draft: DailyPlanDraft | undefined;
+    const repository: DailyPlanRepository = {
+      loadCandidates: async () => [
+        candidate({
+          id: 'campaign',
+          sourceType: 'CAMPAIGN',
+          sourceReference: 'campaign:cadence',
+          campaignId: 'campaign-id',
+          campaignPostsPerDay: 1,
+          campaignPostingTimes: ['11:30'],
+          score: 90,
+        }),
+        candidate({
+          id: 'research',
+          sourceType: 'RESEARCH',
+          sourceReference: 'trend:cadence',
+          score: 88,
+        }),
+      ],
+      createIfAbsent: async (value) => {
+        draft = value;
+        return { id: 'plan-cadence', created: true };
+      },
+    };
+
+    await new DailyPlanService(repository).run(new Date('2026-08-14T10:00:00Z'));
+    expect(draft).toMatchObject({ target: 1 });
+    expect(draft?.slots).toHaveLength(1);
+    expect(draft?.slots[0]?.candidate?.id).toBe('campaign');
+  });
+
   it('uses the configured marketing calendar date near UTC midnight', () => {
     expect(
       calendarDateInTimeZone(new Date('2026-08-14T22:30:00Z'), 'Asia/Dubai').toISOString(),

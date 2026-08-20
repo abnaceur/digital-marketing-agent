@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 export interface AiEngineUsage {
   inputTokens: number;
@@ -22,6 +22,7 @@ export interface AiEngineTrace {
 export interface CodexStructuredRequest {
   prompt: string;
   outputSchema: Record<string, unknown>;
+  artifacts?: string[];
   images?: string[];
   sandbox?: 'read-only' | 'workspace-write';
   workingDirectory?: string;
@@ -30,6 +31,7 @@ export interface CodexStructuredRequest {
 export interface CodexStructuredResult<T> {
   output: T;
   trace: AiEngineTrace;
+  artifacts?: Record<string, Buffer>;
 }
 
 export interface CodexStructuredEngine {
@@ -155,6 +157,9 @@ export class CodexCliEngine implements CodexStructuredEngine {
       const inputTokens = completed?.usage?.input_tokens ?? 0;
       const outputTokens = completed?.usage?.output_tokens ?? 0;
       const threadId = events.find((event) => event.type === 'thread.started')?.thread_id ?? runId;
+      const artifacts = request.artifacts?.length
+        ? await readRequestedArtifacts(workingDirectory, request.artifacts)
+        : undefined;
       return {
         output: JSON.parse(finalMessage) as T,
         trace: {
@@ -169,6 +174,7 @@ export class CodexCliEngine implements CodexStructuredEngine {
             cachedInputTokens: completed?.usage?.cached_input_tokens ?? 0,
           },
         },
+        ...(artifacts ? { artifacts } : {}),
       };
     } catch (error) {
       if (commandResult) await persistLogs(logPath, commandResult);
@@ -194,6 +200,30 @@ export class CodexCliEngine implements CodexStructuredEngine {
     });
     return this.authenticationCheck;
   }
+}
+
+async function readRequestedArtifacts(
+  workingDirectory: string,
+  requestedPaths: string[],
+): Promise<Record<string, Buffer>> {
+  const artifacts: Record<string, Buffer> = {};
+  for (const requestedPath of requestedPaths) {
+    if (!requestedPath.trim() || isAbsolute(requestedPath)) {
+      throw new Error(`Codex artifact path must be relative: ${requestedPath}`);
+    }
+    const artifactPath = resolve(workingDirectory, requestedPath);
+    const relativePath = relative(workingDirectory, artifactPath);
+    if (relativePath.startsWith('..') || isAbsolute(relativePath)) {
+      throw new Error(`Codex artifact path escapes the working directory: ${requestedPath}`);
+    }
+    const metadata = await stat(artifactPath);
+    if (!metadata.isFile()) throw new Error(`Codex artifact is not a file: ${requestedPath}`);
+    if (metadata.size > 50 * 1024 * 1024) {
+      throw new Error(`Codex artifact exceeds the 50 MB limit: ${requestedPath}`);
+    }
+    artifacts[requestedPath] = await readFile(artifactPath);
+  }
+  return artifacts;
 }
 
 async function runCommand(input: {

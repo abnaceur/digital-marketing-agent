@@ -22,6 +22,11 @@ enum ContentType {
   VIDEO_LONG
 }
 
+enum CoverMode {
+  NONE
+  GENERATED
+}
+
 enum SourceType {
   RESEARCH
   VIDEO
@@ -163,9 +168,11 @@ model Content {
   id               String             @id @default(uuid()) @db.Uuid
   title            String?
   contentType      ContentType
+  coverMode        CoverMode?
   pillar           String
   objective        String
   sourceType       SourceType
+  targetPlatforms  Platform[]         @default([INSTAGRAM, LINKEDIN, X])
   sourceReference  String?
   coreIdea         String
   status           ContentStatus      @default(IDEA)
@@ -356,6 +363,8 @@ model Campaign {
   endsAt       DateTime
   audience     String[]
   callToAction String
+  postsPerDay  Int         @default(3)
+  postingTimes String[]    @default(["09:00", "13:00", "18:00"])
   status       String      @default("DRAFT")
   dailyPlans   DailyPlan[]
   createdAt    DateTime    @default(now())

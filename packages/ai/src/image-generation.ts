@@ -1,4 +1,9 @@
-import OpenAI from 'openai';
+import { z } from 'zod';
+import {
+  CodexCliEngine,
+  type AiEngineTrace,
+  type CodexStructuredEngine,
+} from './codex-cli-engine.js';
 
 export interface UnderlyingImageRequest {
   visualBrief: string;
@@ -10,46 +15,80 @@ export interface GeneratedUnderlyingImage {
   data: Buffer;
   mimeType: 'image/png';
   model: string;
+  trace: AiEngineTrace;
 }
 
 export interface UnderlyingImageGenerator {
   generate(input: UnderlyingImageRequest): Promise<GeneratedUnderlyingImage>;
 }
 
-export class OpenAIUnderlyingImageGenerator implements UnderlyingImageGenerator {
-  private readonly client: OpenAI | undefined;
-  private readonly model: string;
+const artifactName = 'underlying.png';
+const completionSchema = z.object({
+  artifactPath: z.literal(artifactName),
+  completed: z.literal(true),
+});
 
-  constructor(options: { client?: OpenAI; model?: string } = {}) {
-    this.client = options.client;
-    this.model = options.model ?? process.env.IMAGE_MODEL ?? 'gpt-image-2';
+export class CodexUnderlyingImageGenerator implements UnderlyingImageGenerator {
+  private readonly engine: CodexStructuredEngine;
+
+  constructor(options: { engine?: CodexStructuredEngine } = {}) {
+    this.engine = options.engine ?? new CodexCliEngine();
   }
 
   async generate(input: UnderlyingImageRequest): Promise<GeneratedUnderlyingImage> {
-    const client = this.client ?? new OpenAI();
-    const response = await client.images.generate({
-      model: this.model,
+    const dimensions = generationSize(input.orientation);
+    const result = await this.engine.runStructured<unknown>({
+      artifacts: [artifactName],
+      sandbox: 'workspace-write',
+      outputSchema: completionJsonSchema,
       prompt: [
-        'Create the underlying visual for a thoughtful education and technology editorial image.',
-        input.visualBrief,
+        'Use the built-in image generation tool through Codex CLI to create one underlying visual.',
+        'Do not use an API-key fallback, an SDK, or the image_gen.py fallback script.',
+        `Save or copy the final PNG to ./${artifactName} in the current working directory.`,
+        `Requested orientation and size: ${input.orientation}, ${dimensions}.`,
+        'Use case: thoughtful education-and-technology editorial image.',
+        `Visual brief: ${input.visualBrief}`,
         `Core idea: ${input.coreIdea}`,
-        'Do not include any text, letters, numbers, captions, logos, trademarks, UI labels, or watermarks.',
-        'Leave usable negative space for deterministic typography and a real logo to be added later.',
-      ].join('\n'),
-      size: generationSize(input.orientation),
-      quality: 'high',
-      output_format: 'png',
-      background: 'opaque',
-      n: 1,
+        [
+          'Constraints: no text, letters, numbers, captions, logos, trademarks, UI labels, or watermarks.',
+          'Leave usable negative space for deterministic typography and the official 1122 logo.',
+          'Do not inspect unrelated files or credentials.',
+        ].join(' '),
+        `After the PNG exists, return only {"artifactPath":"${artifactName}","completed":true}.`,
+      ].join('\n\n'),
     });
-    const encoded = response.data?.[0]?.b64_json;
-    if (!encoded) throw new Error('OpenAI image generation returned no image bytes');
-    return { data: Buffer.from(encoded, 'base64'), mimeType: 'image/png', model: this.model };
+    completionSchema.parse(result.output);
+    const data = result.artifacts?.[artifactName];
+    if (!data) throw new Error('Codex CLI returned no generated image artifact');
+    assertPng(data);
+    return {
+      data,
+      mimeType: 'image/png',
+      model: `codex-cli:${result.trace.model}`,
+      trace: result.trace,
+    };
   }
 }
 
-function generationSize(orientation: UnderlyingImageRequest['orientation']) {
-  if (orientation === 'portrait') return '1024x1536' as const;
-  if (orientation === 'landscape') return '1536x1024' as const;
-  return '1024x1024' as const;
+function generationSize(orientation: UnderlyingImageRequest['orientation']): string {
+  if (orientation === 'portrait') return '1024x1536';
+  if (orientation === 'landscape') return '1536x1024';
+  return '1024x1024';
 }
+
+function assertPng(data: Buffer): void {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (data.length < signature.length || !data.subarray(0, signature.length).equals(signature)) {
+    throw new Error('Codex CLI image artifact is not a PNG');
+  }
+}
+
+const completionJsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['artifactPath', 'completed'],
+  properties: {
+    artifactPath: { type: 'string', const: artifactName },
+    completed: { type: 'boolean', const: true },
+  },
+} as const;

@@ -19,6 +19,7 @@ function draft(overrides: Partial<ContentDraftRecord> = {}): ContentDraftRecord 
     pillar: 'AI_EDUCATION',
     objective: 'EDUCATE',
     sourceType: 'RESEARCH',
+    targetPlatforms: ['INSTAGRAM', 'LINKEDIN', 'X'],
     sourceReference: 'trend:one',
     sources: [
       {
@@ -99,6 +100,28 @@ describe('content generation', () => {
     ).toThrow(/non-image/);
   });
 
+  it('enforces the user cover choice across every platform variant', () => {
+    const imageVariants = generated({
+      variants: generated().variants.map((variant) => ({ ...variant, format: 'IMAGE' as const })),
+    });
+    const textVariants = generated({
+      variants: generated().variants.map((variant) => ({ ...variant, format: 'TEXT' as const })),
+    });
+
+    expect(() =>
+      validateGeneration(draft({ sourceType: 'ORIGINAL', coverMode: 'GENERATED' }), imageVariants),
+    ).not.toThrow();
+    expect(() =>
+      validateGeneration(draft({ sourceType: 'ORIGINAL', coverMode: 'NONE' }), textVariants),
+    ).not.toThrow();
+    expect(() =>
+      validateGeneration(draft({ sourceType: 'ORIGINAL', coverMode: 'GENERATED' }), textVariants),
+    ).toThrow(/non-image/);
+    expect(() =>
+      validateGeneration(draft({ sourceType: 'ORIGINAL', coverMode: 'NONE' }), imageVariants),
+    ).toThrow(/No-cover/);
+  });
+
   it('generates, validates, and stores structured platform variants with usage', async () => {
     const stored = vi.fn(async () => ({ contentId: 'content-1', variantCount: 3, claimCount: 1 }));
     const repository: ContentGenerationRepository = {
@@ -163,6 +186,26 @@ describe('content generation', () => {
     ).toThrow('do not match');
   });
 
+  it('accepts exactly the channels snapped onto the content item', () => {
+    const selected = generated({
+      variants: generated()
+        .variants.slice(0, 2)
+        .map((variant, index) => ({
+          ...variant,
+          platform: index === 0 ? ('FACEBOOK' as const) : ('THREADS' as const),
+        })),
+    });
+    const configuredDraft = draft({ targetPlatforms: ['FACEBOOK', 'THREADS'] });
+
+    expect(() => validateGeneration(configuredDraft, selected)).not.toThrow();
+    expect(() =>
+      validateGeneration(configuredDraft, {
+        ...selected,
+        variants: [...selected.variants, generated().variants[2]!],
+      }),
+    ).toThrow('do not match');
+  });
+
   it('calls the Codex engine with strict structured output and preserves its trace', async () => {
     const runStructured = vi.fn(async () => ({
       output: generated(),
@@ -189,6 +232,7 @@ describe('content generation', () => {
       objective: draft().objective,
       sourceType: draft().sourceType,
       sourceReference: draft().sourceReference,
+      coverMode: 'GENERATED',
       requestedPlatforms: ['INSTAGRAM', 'LINKEDIN', 'X'],
       context: '1122 context',
       sources: draft().sources,
@@ -199,7 +243,9 @@ describe('content generation', () => {
     expect(runStructured).toHaveBeenCalledWith(
       expect.objectContaining({
         outputSchema: expect.objectContaining({ type: 'object', additionalProperties: false }),
-        prompt: expect.stringContaining('1122 context'),
+        prompt: expect.stringMatching(
+          /1122 context[\s\S]*Every platform variant must use the IMAGE format/,
+        ),
       }),
     );
   });

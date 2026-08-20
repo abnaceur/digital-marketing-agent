@@ -1,8 +1,9 @@
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
-import { OpenAITranscriber, type TimestampedTranscript, type VideoTranscriber } from '@1122/ai';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join, resolve } from 'node:path';
+import { normalizeTimestampedTranscript, type TimestampedTranscript } from '@1122/ai';
 import { prisma, type Prisma } from '@1122/database';
-import { assertChecksumUnchanged, extractTranscriptionAudio } from '@1122/media';
+import { assertChecksumUnchanged } from '@1122/media';
 
 export interface TranscriptionSource {
   id: string;
@@ -19,27 +20,22 @@ export interface VideoTranscriptionRepository {
     transcriptPath: string;
     transcript: TimestampedTranscript;
   }): Promise<void>;
+  markWaiting(id: string, message: string): Promise<void>;
   markFailed(id: string, error: string): Promise<void>;
 }
 
 export interface VideoTranscriptionDependencies {
   repository: VideoTranscriptionRepository;
-  transcriber: VideoTranscriber;
-  extractAudio(input: {
-    sourcePath: string;
-    originalSha256: string;
-    outputPath: string;
-  }): Promise<void>;
+  readTranscript(source: TranscriptionSource): Promise<TimestampedTranscript>;
   assertUnchanged(path: string, sha256: string): Promise<void>;
   writeTranscript(path: string, transcript: TimestampedTranscript): Promise<void>;
-  removeTemporary(path: string): Promise<void>;
   mediaRoot: string;
-  generatedRoot: string;
 }
 
 export interface VideoTranscriptionRunResult {
   considered: number;
   completed: number;
+  waiting: number;
   failed: number;
 }
 
@@ -48,15 +44,8 @@ export async function processPendingTranscriptions(
   dependencies: VideoTranscriptionDependencies = defaultDependencies(),
 ): Promise<VideoTranscriptionRunResult> {
   const sources = await dependencies.repository.loadPending(limit);
-  const result = { considered: sources.length, completed: 0, failed: 0 };
+  const result = { considered: sources.length, completed: 0, waiting: 0, failed: 0 };
   for (const source of sources) {
-    const audioPath = resolve(
-      dependencies.generatedRoot,
-      'videos',
-      source.id,
-      'processing',
-      'audio.m4a',
-    );
     const transcriptPath = resolve(
       dependencies.mediaRoot,
       'videos',
@@ -65,12 +54,7 @@ export async function processPendingTranscriptions(
     );
     try {
       await dependencies.repository.markTranscribing(source.id);
-      await dependencies.extractAudio({
-        sourcePath: source.originalPath,
-        originalSha256: source.sha256,
-        outputPath: audioPath,
-      });
-      const transcript = await dependencies.transcriber.transcribe(audioPath);
+      const transcript = await dependencies.readTranscript(source);
       await dependencies.writeTranscript(transcriptPath, transcript);
       await dependencies.assertUnchanged(source.originalPath, source.sha256);
       await dependencies.repository.markComplete({
@@ -81,11 +65,14 @@ export async function processPendingTranscriptions(
       });
       result.completed += 1;
     } catch (error) {
-      result.failed += 1;
       const message = error instanceof Error ? error.message : String(error);
-      await dependencies.repository.markFailed(source.id, message);
-    } finally {
-      await dependencies.removeTemporary(audioPath);
+      if (error instanceof TranscriptRequiredError) {
+        result.waiting += 1;
+        await dependencies.repository.markWaiting(source.id, message);
+      } else {
+        result.failed += 1;
+        await dependencies.repository.markFailed(source.id, message);
+      }
     }
   }
   return result;
@@ -145,6 +132,24 @@ export class PrismaVideoTranscriptionRepository implements VideoTranscriptionRep
     ]);
   }
 
+  async markWaiting(id: string, message: string): Promise<void> {
+    const existing = await prisma.videoSource.findUnique({
+      where: { id },
+      select: { metadata: true },
+    });
+    await prisma.videoSource.update({
+      where: { id },
+      data: {
+        status: 'TRANSCRIBING',
+        metadata: {
+          ...jsonObject(existing?.metadata),
+          transcriptRequired: true,
+          transcriptMessage: message.slice(0, 10_000),
+        },
+      },
+    });
+  }
+
   async markFailed(id: string, error: string): Promise<void> {
     await prisma.videoSource.update({
       where: { id },
@@ -174,13 +179,30 @@ function jsonObject(value: Prisma.JsonValue | null | undefined): Record<string, 
 function defaultDependencies(): VideoTranscriptionDependencies {
   return {
     repository: new PrismaVideoTranscriptionRepository(),
-    transcriber: new OpenAITranscriber(),
-    extractAudio: extractTranscriptionAudio,
+    readTranscript: readTranscriptSidecar,
     assertUnchanged: assertChecksumUnchanged,
     writeTranscript: writeTranscriptAtomic,
-    removeTemporary: async (path) => rm(path, { force: true }),
     mediaRoot: resolve(process.env.MEDIA_ROOT ?? './materials'),
-    generatedRoot: resolve(process.env.GENERATED_ROOT ?? './generated'),
   };
 }
-import { randomUUID } from 'node:crypto';
+
+export class TranscriptRequiredError extends Error {}
+
+export async function readTranscriptSidecar(
+  source: TranscriptionSource,
+): Promise<TimestampedTranscript> {
+  const path = join(
+    dirname(source.originalPath),
+    `${basename(source.originalPath, extname(source.originalPath))}.transcript.json`,
+  );
+  try {
+    return normalizeTimestampedTranscript(JSON.parse(await readFile(path, 'utf8')));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new TranscriptRequiredError(
+        `Timestamped transcript sidecar required: ${basename(path)}`,
+      );
+    }
+    throw error;
+  }
+}

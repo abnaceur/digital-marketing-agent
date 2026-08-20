@@ -57,7 +57,9 @@ describe('marketing activities', () => {
       originality: {
         run: async () => [{ contentId: 'content-1', score: 92, rejected: false }],
       },
-      videoTranscription: { run: async () => ({ considered: 1, completed: 1, failed: 0 }) },
+      videoTranscription: {
+        run: async () => ({ considered: 1, completed: 1, waiting: 0, failed: 0 }),
+      },
       videoIngestion: {
         run: async () => ({
           observed: 1,

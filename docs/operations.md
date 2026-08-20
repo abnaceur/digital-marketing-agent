@@ -16,7 +16,34 @@ The Postiz image and FFmpeg toolchain are version-pinned. Upgrade either deliber
 6. Set `NODE_ENV=production`, `AUTH_COOKIE_SECURE=true`, `POSTIZ_DISABLE_REGISTRATION=true`, remove the local-only `POSTIZ_NOT_SECURED=true` setting, use HTTPS URLs, and run `pnpm config:check:prod`.
 7. Set `POSTIZ_SUBMISSION_ENABLED=true` only after approval, then recreate the API/orchestrator containers.
 
+### Traefik production startup
+
+Point the `A`/`AAAA` records for `marketing.1122.academy` and `postiz.1122.academy` to the production host, and allow inbound TCP ports 80 and 443. In `.env`, set `TRAEFIK_ACME_EMAIL` and the production values described in step 6, including these exact public URLs:
+
+```dotenv
+NODE_ENV=production
+APPROVAL_MODE=MANUAL
+AUTH_COOKIE_SECURE=true
+POSTIZ_DISABLE_REGISTRATION=true
+POSTIZ_NOT_SECURED=
+POSTIZ_MAIN_URL=https://postiz.1122.academy
+POSTIZ_URL=https://postiz.1122.academy/api/public/v1
+ADMIN_ALLOWED_ORIGINS=https://marketing.1122.academy
+TRAEFIK_ACME_EMAIL=operations@1122.academy
+```
+
+Then build, migrate, seed idempotently, start the stack, and reconcile Temporal schedules:
+
+```bash
+./scripts/prod-up.sh --check
+./scripts/prod-up.sh
+```
+
+The production override exposes only Traefik on the host. Traefik redirects HTTP to HTTPS and obtains/renews Let's Encrypt certificates using the HTTP-01 challenge. Marketing API paths (`/api`, `/health`, and `/workforce/v1`) and the admin frontend share `marketing.1122.academy`; Postiz is routed separately at `postiz.1122.academy`. PostgreSQL, Temporal, MinIO, and application ports remain internal to the Compose network.
+
 Social provider credentials belong only in untracked `.env` and the Postiz container. Never put secrets in context, skills, brand files, logs, generated packages, or Git.
+
+Postiz exposes two Instagram connection paths. **Instagram (Facebook Business)** uses `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` and the Facebook Login permission family. **Instagram (Standalone)** uses `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` from Meta's Instagram API setup and the `instagram_business_*` permission family. Do not mix credentials or permission families between these paths. After changing either pair, recreate the Postiz service before reconnecting the channel.
 
 Setup validates and reuses local branded/runtime images before accessing a registry. Missing images use bounded pull/build retries. The pinned FFmpeg image also has a registry-API fallback that resumes partial downloads and verifies the registry SHA-256 plus the reported FFmpeg/FFprobe version before importing it.
 

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,7 @@ describe('CodexCliEngine', () => {
       if (input.args[0] === 'login') {
         return { exitCode: 0, stdout: 'Logged in using ChatGPT\n', stderr: '' };
       }
+      await writeFile(join(input.cwd, 'result.bin'), 'artifact');
       return {
         exitCode: 0,
         stdout: [
@@ -37,6 +38,7 @@ describe('CodexCliEngine', () => {
     const engine = new CodexCliEngine({ generatedRoot, commandRunner });
     const result = await engine.runStructured<{ answer: string }>({
       prompt: 'Return ready.',
+      artifacts: ['result.bin'],
       outputSchema: {
         type: 'object',
         additionalProperties: false,
@@ -46,6 +48,7 @@ describe('CodexCliEngine', () => {
     });
 
     expect(result.output).toEqual({ answer: 'ready' });
+    expect(result.artifacts?.['result.bin']?.toString('utf8')).toBe('artifact');
     expect(result.trace).toMatchObject({
       threadId: 'thread-123',
       usage: { inputTokens: 12, cachedInputTokens: 3, outputTokens: 5, totalTokens: 17 },

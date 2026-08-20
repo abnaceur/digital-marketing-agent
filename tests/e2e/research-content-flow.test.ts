@@ -134,6 +134,7 @@ class AcceptanceState
         pillar: candidate.pillar,
         objective: candidate.objective,
         sourceType: candidate.sourceType,
+        targetPlatforms: ['INSTAGRAM', 'LINKEDIN', 'X'],
         sourceReference: candidate.sourceReference,
         sources: [
           {
@@ -228,7 +229,7 @@ class AcceptanceState
   }
 
   async queueRegeneration() {
-    return { status: 'DRAFT' };
+    return { status: 'IDEA' };
   }
 
   async loadVariants(): Promise<SubmissionVariant[]> {

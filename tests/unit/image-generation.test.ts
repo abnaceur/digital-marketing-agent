@@ -1,9 +1,11 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type OpenAI from 'openai';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OpenAIUnderlyingImageGenerator } from '../../packages/ai/src/index.js';
+import {
+  CodexUnderlyingImageGenerator,
+  type CodexStructuredEngine,
+} from '../../packages/ai/src/index.js';
 import {
   composeBrandedImage,
   inspectImage,
@@ -22,23 +24,38 @@ const pixel = Buffer.from(
 );
 
 describe('image generation and deterministic branding', () => {
-  it('asks GPT Image 2 only for the underlying visual and returns image bytes', async () => {
-    const generate = vi.fn(async () => ({ data: [{ b64_json: pixel.toString('base64') }] }));
-    const client = { images: { generate } } as unknown as OpenAI;
-    const generator = new OpenAIUnderlyingImageGenerator({ client, model: 'gpt-image-2' });
+  it('uses Codex CLI built-in image generation and returns the traced PNG artifact', async () => {
+    const runStructured = vi.fn(async () => ({
+      output: { artifactPath: 'underlying.png', completed: true },
+      artifacts: { 'underlying.png': pixel },
+      trace: {
+        provider: 'codex-cli' as const,
+        threadId: 'thread-1',
+        model: 'configured-default',
+        logReference: 'ai-runs/2026-08-18/run.jsonl',
+        usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15, cachedInputTokens: 0 },
+      },
+    }));
+    const engine = { runStructured } as CodexStructuredEngine;
+    const generator = new CodexUnderlyingImageGenerator({ engine });
     await expect(
       generator.generate({
         visualBrief: 'A builder inspecting a physical prototype in a workshop.',
         coreIdea: 'Learning is visible in decisions and iteration.',
         orientation: 'portrait',
       }),
-    ).resolves.toMatchObject({ mimeType: 'image/png', model: 'gpt-image-2' });
-    expect(generate).toHaveBeenCalledWith(
+    ).resolves.toMatchObject({
+      mimeType: 'image/png',
+      model: 'codex-cli:configured-default',
+      trace: { provider: 'codex-cli' },
+    });
+    expect(runStructured).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gpt-image-2',
-        size: '1024x1536',
-        output_format: 'png',
-        prompt: expect.stringMatching(/Do not include any text.*logos.*watermarks/s),
+        artifacts: ['underlying.png'],
+        sandbox: 'workspace-write',
+        prompt: expect.stringMatching(
+          /built-in image generation.*1024x1536.*no text.*logos.*watermarks/s,
+        ),
       }),
     );
   });

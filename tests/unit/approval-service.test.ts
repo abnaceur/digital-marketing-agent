@@ -37,7 +37,7 @@ class MemoryApprovalRepository implements ApprovalRepository {
 
   async queueRegeneration() {
     this.regenerations += 1;
-    return { status: 'DRAFT' };
+    return { status: 'IDEA' };
   }
 }
 
@@ -94,7 +94,7 @@ describe('approval service', () => {
     });
   });
 
-  it('records structured rejection and returns edits or regeneration to DRAFT', async () => {
+  it('records structured rejection and returns regeneration to the idea pipeline', async () => {
     const repository = new MemoryApprovalRepository(passing);
     const service = new ApprovalService(repository, 'MANUAL');
 
@@ -104,9 +104,23 @@ describe('approval service', () => {
     await expect(
       service.edit('content-1', 'admin', { coreIdea: 'A more specific idea' }),
     ).resolves.toEqual({ status: 'DRAFT' });
-    await expect(service.regenerate('content-1', 'admin')).resolves.toEqual({ status: 'DRAFT' });
+    await expect(service.regenerate('content-1', 'admin')).resolves.toEqual({ status: 'IDEA' });
     expect(repository.rejected).toEqual(['TOO_GENERIC']);
     expect(repository.edits).toHaveLength(1);
     expect(repository.regenerations).toBe(1);
+  });
+
+  it('does not regenerate content that already has a publication record', async () => {
+    const repository = new MemoryApprovalRepository({
+      ...passing,
+      status: 'REJECTED',
+      hasPublications: true,
+    });
+    const service = new ApprovalService(repository, 'MANUAL');
+
+    await expect(service.regenerate('content-1', 'admin')).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
+    expect(repository.regenerations).toBe(0);
   });
 });

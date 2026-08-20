@@ -17,7 +17,12 @@ export class PrismaApprovalRepository implements ApprovalRepository {
   async getCandidate(contentId: string): Promise<ApprovalCandidate | null> {
     const content = await this.client.content.findUnique({
       where: { id: contentId },
-      include: { reviews: { orderBy: { createdAt: 'desc' }, take: 1 } },
+      include: {
+        reviews: { orderBy: { createdAt: 'desc' }, take: 1 },
+        variants: {
+          select: { publications: { select: { id: true }, take: 1 } },
+        },
+      },
     });
     if (!content) return null;
     return {
@@ -32,6 +37,7 @@ export class PrismaApprovalRepository implements ApprovalRepository {
         ...(content.editorialScore === null ? {} : { editorial: content.editorialScore }),
       },
       ...(content.reviews[0] ? { latestReviewDecision: content.reviews[0].decision } : {}),
+      hasPublications: content.variants.some((variant) => variant.publications.length > 0),
     };
   }
 
@@ -154,11 +160,38 @@ export class PrismaApprovalRepository implements ApprovalRepository {
 
   queueRegeneration(contentId: string, actor: string): Promise<unknown> {
     return this.client.$transaction(async (tx) => {
-      const content = await tx.content.findUniqueOrThrow({ where: { id: contentId } });
+      const content = await tx.content.findUniqueOrThrow({
+        where: { id: contentId },
+        include: {
+          variants: true,
+          claims: { include: { sources: { select: { id: true } } } },
+          reviews: {
+            include: { feedback: true },
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+      });
+      const latest = await tx.contentRevision.aggregate({
+        where: { contentId },
+        _max: { revision: true },
+      });
+      const revision = (latest._max.revision ?? 0) + 1;
+      await tx.contentRevision.create({
+        data: {
+          contentId,
+          revision,
+          snapshot: JSON.parse(JSON.stringify(content)) as Prisma.InputJsonValue,
+          reason: 'REGENERATION_REQUESTED',
+          createdBy: actor,
+        },
+      });
+      await tx.contentVariant.deleteMany({ where: { contentId } });
+      await tx.contentClaim.deleteMany({ where: { contentId } });
       const updated = await tx.content.update({
         where: { id: contentId },
         data: {
-          status: 'DRAFT',
+          title: null,
+          status: 'IDEA',
           humanVoiceScore: null,
           originalityScore: null,
           brandScore: null,
@@ -172,8 +205,13 @@ export class PrismaApprovalRepository implements ApprovalRepository {
           action: 'CONTENT_REGENERATION_REQUESTED',
           entityType: 'Content',
           entityId: contentId,
-          before: { status: content.status },
-          after: { status: updated.status },
+          before: {
+            status: content.status,
+            variantCount: content.variants.length,
+            claimCount: content.claims.length,
+          },
+          after: { status: updated.status, variantCount: 0, claimCount: 0 },
+          metadata: { revision },
         },
       });
       return updated;

@@ -1,5 +1,5 @@
 import { prisma } from '@1122/database';
-import type { ContentPillar } from '@1122/shared';
+import { targetPlatformsForSource, type ContentPillar } from '@1122/shared';
 import { loadInternalContentSeeds } from './content-seeds.js';
 import type { DailyPlanDraft, DailyPlanRepository, PlanningCandidate } from './types.js';
 
@@ -128,6 +128,8 @@ export class PrismaDailyPlanRepository implements DailyPlanRepository {
         score: campaign.priority.toLowerCase() === 'high' ? 85 : 72,
         authenticMedia: false,
         campaignId: campaign.id,
+        campaignPostsPerDay: campaign.postsPerDay,
+        campaignPostingTimes: campaign.postingTimes,
       });
     }
     for (const seed of internalSeeds) {
@@ -154,6 +156,7 @@ export class PrismaDailyPlanRepository implements DailyPlanRepository {
   async createIfAbsent(draft: DailyPlanDraft): Promise<{ id: string; created: boolean }> {
     const existing = await prisma.dailyPlan.findUnique({ where: { planDate: draft.planDate } });
     if (existing) return { id: existing.id, created: false };
+    const channelSetting = await prisma.setting.findUnique({ where: { key: 'content_channels' } });
     const plan = await prisma.$transaction(async (tx) => {
       const campaignId = draft.slots.find((slot) => slot.candidate?.campaignId)?.candidate
         ?.campaignId;
@@ -174,6 +177,10 @@ export class PrismaDailyPlanRepository implements DailyPlanRepository {
               pillar: slot.candidate.pillar,
               objective: slot.candidate.objective,
               sourceType: slot.candidate.sourceType,
+              targetPlatforms: targetPlatformsForSource(
+                channelSetting?.value,
+                slot.candidate.sourceType,
+              ),
               sourceReference: slot.candidate.sourceReference,
               coreIdea: slot.candidate.coreIdea,
               status: 'IDEA',
@@ -218,9 +225,7 @@ function configuredPillars(value: unknown): Set<ContentPillar> {
     if (typeof item === 'string') return [item === 'ONE_ONE_TWO_TWO' ? '1122' : item];
     if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
     const definition = item as Record<string, unknown>;
-    return typeof definition.id === 'string' && definition.enabled !== false
-      ? [definition.id]
-      : [];
+    return typeof definition.id === 'string' && definition.enabled !== false ? [definition.id] : [];
   });
   return new Set(configured.length ? configured : defaults);
 }

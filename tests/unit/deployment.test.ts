@@ -25,6 +25,20 @@ describe('self-hosted deployment', () => {
     expect(example).toMatch(/^POSTIZ_ADMIN_PASSWORD=$/m);
   });
 
+  it('routes the production admin and Postiz domains through Traefik HTTPS only', async () => {
+    const compose = await readFile('docker-compose.prod.yml', 'utf8');
+    const script = await readFile('scripts/prod-up.sh', 'utf8');
+
+    expect(compose).toContain('traefik:v3.7.1');
+    expect(compose).toContain('Host(`marketing.1122.academy`)');
+    expect(compose).toContain('Host(`postiz.1122.academy`)');
+    expect(compose).toContain('certificatesresolvers.letsencrypt.acme.httpchallenge=true');
+    expect(compose).toContain('ports: !override []');
+    expect(script).toContain('docker-compose.prod.yml');
+    expect(script).toContain('db:migrate:deploy');
+    expect(script).toContain('--check');
+  });
+
   it('exports compiled JavaScript at runtime and starts services from the repository root', async () => {
     const packageNames = [
       'ai',

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { OpenAIUnderlyingImageGenerator, type UnderlyingImageGenerator } from '@1122/ai';
+import { CodexUnderlyingImageGenerator, type UnderlyingImageGenerator } from '@1122/ai';
 import { prisma, type Platform } from '@1122/database';
 import {
   composeBrandedImage,
@@ -31,9 +31,13 @@ export interface ImageGenerationRepository {
   markGenerating(contentId: string): Promise<void>;
   markComplete(input: {
     content: ImageGenerationContent;
-    underlyingPath: string;
-    underlyingSha256: string;
-    model: string;
+    underlyings: Array<{
+      orientation: 'square' | 'portrait' | 'landscape';
+      path: string;
+      sha256: string;
+      model: string;
+      logReference?: string;
+    }>;
     outputs: Array<{
       variant: ImageGenerationVariant;
       path: string;
@@ -79,19 +83,42 @@ export async function processPendingImageGeneration(
   for (const content of contents) {
     try {
       await dependencies.repository.markGenerating(content.id);
-      const orientation = orientationFor(content.variants[0]?.templateId);
-      const generated = await dependencies.generator.generate({
-        visualBrief: content.visualBrief,
-        coreIdea: content.coreIdea,
-        orientation,
-      });
       const directory = resolve(dependencies.generatedRoot, 'images', content.id);
-      const underlyingPath = resolve(directory, 'underlying.png');
-      await dependencies.writeFile(underlyingPath, generated.data);
+      const generatedByOrientation = new Map<
+        'square' | 'portrait' | 'landscape',
+        Awaited<ReturnType<UnderlyingImageGenerator['generate']>>
+      >();
+      for (const variant of content.variants) {
+        const orientation = orientationFor(variant.templateId);
+        if (generatedByOrientation.has(orientation)) continue;
+        generatedByOrientation.set(
+          orientation,
+          await dependencies.generator.generate({
+            visualBrief: content.visualBrief,
+            coreIdea: content.coreIdea,
+            orientation,
+          }),
+        );
+      }
+      const underlyings = [];
+      for (const [orientation, generated] of generatedByOrientation) {
+        const path = resolve(directory, `underlying-${orientation}.png`);
+        await dependencies.writeFile(path, generated.data);
+        underlyings.push({
+          orientation,
+          path,
+          sha256: await dependencies.checksum(path),
+          model: generated.model,
+          logReference: generated.trace.logReference,
+        });
+      }
       const outputs = [];
       for (const variant of content.variants) {
         const template = dependencies.brand.templates.get(variant.templateId);
         if (!template) throw new Error(`Brand template not found: ${variant.templateId}`);
+        const generated = generatedByOrientation.get(orientationFor(variant.templateId));
+        if (!generated)
+          throw new Error(`Underlying image was not generated: ${variant.templateId}`);
         const buffer = await dependencies.compose({
           underlyingImage: generated.data,
           template,
@@ -111,9 +138,7 @@ export async function processPendingImageGeneration(
       }
       await dependencies.repository.markComplete({
         content,
-        underlyingPath,
-        underlyingSha256: await dependencies.checksum(underlyingPath),
-        model: generated.model,
+        underlyings,
         outputs,
       });
       result.completed += 1;
@@ -171,9 +196,13 @@ export class PrismaImageGenerationRepository implements ImageGenerationRepositor
 
   async markComplete(input: {
     content: ImageGenerationContent;
-    underlyingPath: string;
-    underlyingSha256: string;
-    model: string;
+    underlyings: Array<{
+      orientation: 'square' | 'portrait' | 'landscape';
+      path: string;
+      sha256: string;
+      model: string;
+      logReference?: string;
+    }>;
     outputs: Array<{
       variant: ImageGenerationVariant;
       path: string;
@@ -183,15 +212,22 @@ export class PrismaImageGenerationRepository implements ImageGenerationRepositor
     }>;
   }): Promise<void> {
     await prisma.$transaction(async (tx) => {
-      await tx.mediaAsset.create({
-        data: {
-          kind: 'IMAGE_GENERATED_UNDERLYING',
-          path: input.underlyingPath,
-          mimeType: 'image/png',
-          sha256: input.underlyingSha256,
-          metadata: { contentId: input.content.id, model: input.model },
-        },
-      });
+      for (const underlying of input.underlyings) {
+        await tx.mediaAsset.create({
+          data: {
+            kind: 'IMAGE_GENERATED_UNDERLYING',
+            path: underlying.path,
+            mimeType: 'image/png',
+            sha256: underlying.sha256,
+            metadata: {
+              contentId: input.content.id,
+              model: underlying.model,
+              orientation: underlying.orientation,
+              ...(underlying.logReference ? { logReference: underlying.logReference } : {}),
+            },
+          },
+        });
+      }
       for (const output of input.outputs) {
         const asset = await tx.mediaAsset.create({
           data: {
@@ -223,7 +259,11 @@ export class PrismaImageGenerationRepository implements ImageGenerationRepositor
           action: 'CONTENT_IMAGES_READY',
           entityType: 'Content',
           entityId: input.content.id,
-          metadata: { outputs: input.outputs.length, model: input.model },
+          metadata: {
+            outputs: input.outputs.length,
+            underlyings: input.underlyings.length,
+            models: [...new Set(input.underlyings.map((item) => item.model))],
+          },
         },
       });
     });
@@ -280,7 +320,7 @@ async function defaultDependencies(): Promise<ImageGenerationDependencies> {
   const validation = await loadAndValidateBrandConfig();
   return {
     repository: new PrismaImageGenerationRepository(),
-    generator: new OpenAIUnderlyingImageGenerator(),
+    generator: new CodexUnderlyingImageGenerator(),
     brand: validation.ready ? validation.config : undefined,
     generatedRoot: resolve(process.env.GENERATED_ROOT ?? './generated'),
     writeFile: writeAtomic,

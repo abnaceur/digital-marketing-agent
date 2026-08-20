@@ -18,7 +18,14 @@ export class PrismaContentGenerationRepository implements ContentGenerationRepos
       },
       include: {
         dailyPlanSlots: {
-          include: { dailyPlan: { select: { planDate: true } } },
+          include: {
+            dailyPlan: {
+              select: {
+                planDate: true,
+                campaign: { select: { postingTimes: true } },
+              },
+            },
+          },
           take: 1,
         },
       },
@@ -42,7 +49,9 @@ export class PrismaContentGenerationRepository implements ContentGenerationRepos
         pillar: content.pillar === 'ONE_ONE_TWO_TWO' ? '1122' : content.pillar,
         objective: content.objective,
         sourceType: content.sourceType,
+        targetPlatforms: content.targetPlatforms,
         ...(content.sourceReference ? { sourceReference: content.sourceReference } : {}),
+        ...(content.coverMode ? { coverMode: content.coverMode } : {}),
         sources: await loadSources(content.sourceReference ?? undefined),
         recentCaptions,
         ...(content.dailyPlanSlots[0]
@@ -51,7 +60,8 @@ export class PrismaContentGenerationRepository implements ContentGenerationRepos
                 content.dailyPlanSlots[0].dailyPlan.planDate,
                 content.dailyPlanSlots[0].position,
                 process.env.MARKETING_TIMEZONE ?? 'Asia/Dubai',
-                process.env.DAILY_PUBLISHING_TIMES,
+                content.dailyPlanSlots[0].dailyPlan.campaign?.postingTimes.join(',') ??
+                  process.env.DAILY_PUBLISHING_TIMES,
               ),
             }
           : {}),
@@ -102,6 +112,7 @@ export class PrismaContentGenerationRepository implements ContentGenerationRepos
     const snapshot = JSON.parse(
       JSON.stringify({
         generated,
+        requestedPlatforms: draft.targetPlatforms,
         model: modelResult.model,
         responseId: modelResult.responseId,
         usage: modelResult.usage,

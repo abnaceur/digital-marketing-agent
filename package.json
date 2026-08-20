@@ -41,6 +41,7 @@
     "codex:status": "codex login status",
     "config:check": "tsx scripts/config-check.ts",
     "config:check:prod": "tsx scripts/config-check.ts --production",
+    "prod:up": "bash scripts/prod-up.sh",
     "backup": "bash scripts/backup.sh",
     "marketing:daily": "tsx scripts/run-command.ts marketing:daily",
     "learning:daily": "tsx scripts/run-command.ts learning:daily",

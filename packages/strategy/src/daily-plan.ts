@@ -22,7 +22,14 @@ export class DailyPlanService {
   async run(planDate = new Date()) {
     const normalizedDate = calendarDateInTimeZone(planDate, this.timezone);
     const candidates = await this.repository.loadCandidates(normalizedDate);
-    const draft = buildDailyPlan(normalizedDate, candidates, this.minimumScore, this.target);
+    const campaignTarget = candidates
+      .filter(
+        (candidate) =>
+          candidate.sourceType === 'CAMPAIGN' && Number.isInteger(candidate.campaignPostsPerDay),
+      )
+      .sort((left, right) => right.score - left.score)[0]?.campaignPostsPerDay;
+    const target = campaignTarget ? Math.max(1, Math.min(8, campaignTarget)) : this.target;
+    const draft = buildDailyPlan(normalizedDate, candidates, this.minimumScore, target);
     const stored = await this.repository.createIfAbsent(draft);
     return { ...stored, draft };
   }
@@ -79,6 +86,19 @@ export function buildDailyPlan(
         candidate.pillar === '1122',
     );
   slots.push(slotFor(3, defaultPlanPurposes[2], third));
+
+  if (campaign && target < 3) {
+    const retained =
+      target === 1
+        ? [slotFor(1, defaultPlanPurposes[2], campaign)]
+        : [slots[0]!, slotFor(2, defaultPlanPurposes[2], campaign)];
+    for (const slot of slots) {
+      if (slot.candidate && !retained.some((item) => item.candidate?.id === slot.candidate?.id)) {
+        selected.delete(slot.candidate.id);
+      }
+    }
+    slots.splice(0, slots.length, ...retained);
+  }
 
   for (const slot of slots) {
     if (slot.status === 'READY') continue;

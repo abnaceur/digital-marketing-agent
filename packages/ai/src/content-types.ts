@@ -50,6 +50,7 @@ export const generatedContentSchema = z.object({
 
 export type GeneratedContent = z.infer<typeof generatedContentSchema>;
 export type GeneratedVariant = GeneratedContent['variants'][number];
+export type CoverModePreference = 'NONE' | 'GENERATED';
 
 export interface ContentSource {
   id: string;
@@ -65,6 +66,7 @@ export interface ContentGenerationInput {
   objective: string;
   sourceType: string;
   sourceReference?: string;
+  coverMode?: CoverModePreference;
   requestedPlatforms: Array<z.infer<typeof contentPlatformSchema>>;
   context: string;
   sources: ContentSource[];

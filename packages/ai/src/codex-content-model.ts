@@ -83,6 +83,7 @@ function buildInput(input: ContentGenerationInput): string {
       objective: input.objective,
       sourceType: input.sourceType,
       sourceReference: input.sourceReference ?? null,
+      coverMode: input.coverMode ?? null,
       requestedPlatforms: input.requestedPlatforms,
       platformGuidance: {
         LINKEDIN: 'Analytical and technically literate.',
@@ -101,6 +102,13 @@ function buildInput(input: ContentGenerationInput): string {
         'Use an empty claims array if no external claim is necessary.',
         'Hashtags must begin with #, contain only letters, numbers, or underscores, and include no spaces or hyphens; keep them sparse.',
         'Use empty strings for optional copy fields that are unnecessary.',
+        ...(input.coverMode === 'GENERATED'
+          ? ['The user requested cover images. Every platform variant must use the IMAGE format.']
+          : input.coverMode === 'NONE'
+            ? [
+                'The user requested no cover image. Every platform variant must use the TEXT format.',
+              ]
+            : []),
       ],
     },
     null,

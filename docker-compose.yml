@@ -147,13 +147,14 @@ services:
       LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
       FACEBOOK_APP_ID: ${FACEBOOK_APP_ID:-}
       FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+      INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
+      INSTAGRAM_APP_SECRET: ${INSTAGRAM_APP_SECRET:-}
       THREADS_APP_ID: ${THREADS_APP_ID:-}
       THREADS_APP_SECRET: ${THREADS_APP_SECRET:-}
       YOUTUBE_CLIENT_ID: ${YOUTUBE_CLIENT_ID:-}
       YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:-}
       TIKTOK_CLIENT_ID: ${TIKTOK_CLIENT_ID:-}
       TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
-      OPENAI_API_KEY: ${POSTIZ_OPENAI_API_KEY:-}
     volumes:
       - postiz-config:/config
       - postiz-uploads:/uploads
@@ -196,7 +197,6 @@ services:
       TEMPORAL_ADDRESS: temporal:7233
       POSTIZ_URL: http://postiz:5000/api/public/v1
       # The API exposes the shared Codex device-login flow from Settings.
-      OPENAI_API_KEY: ''
     depends_on:
       marketing-postgres: { condition: service_healthy }
       temporal: { condition: service_healthy }
@@ -225,9 +225,7 @@ services:
     environment:
       MARKETING_DATABASE_URL: postgresql://marketing:${MARKETING_DB_PASSWORD}@marketing-postgres:5432/marketing_agent
       POSTIZ_URL: http://postiz:5000/api/public/v1
-      # Marketing inference must use the mounted ChatGPT-authenticated Codex CLI session.
-      # Override any value inherited from .env so direct OpenAI API adapters fail closed.
-      OPENAI_API_KEY: ''
+      # Marketing inference uses the mounted ChatGPT-authenticated Codex CLI session.
     volumes:
       - ./materials:/app/materials
       - ./generated:/app/generated
@@ -245,9 +243,7 @@ services:
       MARKETING_DATABASE_URL: postgresql://marketing:${MARKETING_DB_PASSWORD}@marketing-postgres:5432/marketing_agent
       TEMPORAL_ADDRESS: temporal:7233
       POSTIZ_URL: http://postiz:5000/api/public/v1
-      # Marketing inference must use the mounted ChatGPT-authenticated Codex CLI session.
-      # Override any value inherited from .env so direct OpenAI API adapters fail closed.
-      OPENAI_API_KEY: ''
+      # Marketing inference uses the mounted ChatGPT-authenticated Codex CLI session.
     volumes:
       - ./materials:/app/materials
       - ./generated:/app/generated

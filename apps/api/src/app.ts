@@ -23,13 +23,25 @@ import {
   PrismaSubmissionRepository,
   resolveRuntimeMediaPath,
 } from '@1122/postiz-client';
-import { schedulePlatformVariant } from '@1122/shared';
+import {
+  platforms,
+  schedulePlatformVariant,
+  targetPlatformsForSource,
+  type Platform,
+} from '@1122/shared';
 import { adminAuthDecision, safeSettingsKey } from './security.js';
 import { storageReady, tcpReady } from './health.js';
 import { verifyPublicationReadiness } from './publication-readiness.js';
 import { CodexRuntime } from './codex-runtime.js';
+import { buildPerformanceDashboard } from './performance-insights.js';
 import { SettingValidationError, validateSettingValue } from './settings-validation.js';
 import { acceptedVideoMimeTypes, storeVideoUpload, VideoUploadError } from './video-upload.js';
+import { parseByteRange, videoMimeType } from './video-playback.js';
+import {
+  CampaignValidationError,
+  validateCampaignValues,
+  type CampaignValues,
+} from './campaigns.js';
 import {
   MARKETING_WORKFORCE_TASKS,
   validTaskReference,
@@ -87,6 +99,16 @@ function resolveAccessibleMediaPath(storedPath: string): string | null {
   });
   return allowed ? candidate : null;
 }
+
+const postizChannelIdentifiers: Record<Platform, string[]> = {
+  INSTAGRAM: ['instagram', 'instagram-standalone'],
+  FACEBOOK: ['facebook'],
+  LINKEDIN: ['linkedin', 'linkedin-page'],
+  YOUTUBE: ['youtube'],
+  X: ['x'],
+  TIKTOK: ['tiktok'],
+  THREADS: ['threads'],
+};
 
 export function buildApp() {
   const app = Fastify({ logger: true });
@@ -459,7 +481,11 @@ export function buildApp() {
   app.get('/api/review', async () => {
     const queue = await prisma.content.findMany({
       where: { status: 'REVIEW' },
-      include: { variants: true, claims: { include: { sources: true } }, reviews: true },
+      include: {
+        variants: true,
+        claims: { include: { sources: true } },
+        reviews: { include: { feedback: true }, orderBy: { createdAt: 'desc' } },
+      },
       orderBy: { updatedAt: 'asc' },
       take: 50,
     });
@@ -592,7 +618,10 @@ export function buildApp() {
         variants: true,
         dailyPlanSlots: true,
         claims: { include: { sources: true } },
-        reviews: { orderBy: { createdAt: 'desc' } },
+        reviews: {
+          include: { feedback: true },
+          orderBy: { createdAt: 'desc' },
+        },
       },
     });
     if (!content) return reply.code(404).send({ error: 'Content idea not found' });
@@ -676,6 +705,49 @@ export function buildApp() {
       take: 100,
     }),
   );
+
+  app.get<{ Params: { id: string } }>('/api/videos/:id/media', async (request, reply) => {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(
+        request.params.id,
+      )
+    ) {
+      return reply.code(404).send({ error: 'Video was not found' });
+    }
+    const source = await prisma.videoSource.findUnique({
+      where: { id: request.params.id },
+      select: { originalPath: true, originalFilename: true },
+    });
+    if (!source) return reply.code(404).send({ error: 'Video was not found' });
+
+    const videoPath = resolveAccessibleMediaPath(source.originalPath);
+    if (!videoPath) return reply.code(403).send({ error: 'Video path is not accessible' });
+    try {
+      const info = await stat(videoPath);
+      if (!info.isFile()) return reply.code(404).send({ error: 'Video file was not found' });
+
+      const range = parseByteRange(request.headers.range, info.size);
+      reply.header('Accept-Ranges', 'bytes').header('Cache-Control', 'private, max-age=300');
+      if (range === 'invalid') {
+        return reply
+          .code(416)
+          .type('application/json')
+          .header('Content-Range', `bytes */${info.size}`)
+          .send({ error: 'Requested video range is not satisfiable' });
+      }
+      reply.type(videoMimeType(source.originalFilename));
+      if (range) {
+        return reply
+          .code(206)
+          .header('Content-Range', `bytes ${range.start}-${range.end}/${info.size}`)
+          .header('Content-Length', String(range.end - range.start + 1))
+          .send(createReadStream(videoPath, range));
+      }
+      return reply.header('Content-Length', String(info.size)).send(createReadStream(videoPath));
+    } catch {
+      return reply.code(404).send({ error: 'Video file was not found' });
+    }
+  });
 
   app.get('/api/video-inbox', async () => {
     const rows = await prisma.videoInboxObservation.findMany({
@@ -766,8 +838,33 @@ export function buildApp() {
   });
 
   app.get('/api/campaigns', async () =>
-    prisma.campaign.findMany({ orderBy: [{ startsAt: 'desc' }, { name: 'asc' }] }),
+    prisma.campaign.findMany({
+      where: { status: { not: 'DELETED' } },
+      include: { _count: { select: { dailyPlans: true } } },
+      orderBy: [{ startsAt: 'desc' }, { name: 'asc' }],
+    }),
   );
+
+  app.get<{ Params: { id: string } }>('/api/campaigns/:id', async (request, reply) => {
+    const campaign = await prisma.campaign.findFirst({
+      where: { id: request.params.id, status: { not: 'DELETED' } },
+      include: {
+        _count: { select: { dailyPlans: true } },
+        dailyPlans: {
+          select: {
+            id: true,
+            planDate: true,
+            status: true,
+            _count: { select: { slots: true } },
+          },
+          orderBy: { planDate: 'desc' },
+          take: 50,
+        },
+      },
+    });
+    if (!campaign) return reply.code(404).send({ error: 'Campaign was not found' });
+    return campaign;
+  });
 
   app.get<{ Querystring: { q?: string } }>('/api/memory', async (request) => {
     const query = request.query.q?.trim();
@@ -789,9 +886,85 @@ export function buildApp() {
     });
   });
 
-  app.get('/api/insights', async () =>
-    prisma.marketingInsight.findMany({ orderBy: { validFrom: 'desc' }, take: 100 }),
-  );
+  app.get('/api/insights', async () => {
+    const now = new Date();
+    const since = new Date(now.getTime() - 90 * 86_400_000);
+    const [insights, publications] = await Promise.all([
+      prisma.marketingInsight.findMany({ orderBy: { validFrom: 'desc' }, take: 100 }),
+      prisma.postizPublication.findMany({
+        where: { status: 'PUBLISHED', publishedAt: { gte: since } },
+        select: {
+          id: true,
+          platform: true,
+          publishedAt: true,
+          variant: {
+            select: {
+              format: true,
+              title: true,
+              caption: true,
+              content: { select: { title: true, coreIdea: true, pillar: true } },
+            },
+          },
+          metrics: {
+            select: {
+              capturedAt: true,
+              impressions: true,
+              reach: true,
+              views: true,
+              likes: true,
+              comments: true,
+              shares: true,
+              saves: true,
+              clicks: true,
+              completionRate: true,
+            },
+            orderBy: { capturedAt: 'desc' },
+            take: 1,
+          },
+        },
+        orderBy: { publishedAt: 'desc' },
+        take: 1_000,
+      }),
+    ]);
+    const dashboard = buildPerformanceDashboard(
+      publications.flatMap((publication) => {
+        if (!publication.publishedAt) return [];
+        const snapshot = publication.metrics[0];
+        return [
+          {
+            id: publication.id,
+            title:
+              publication.variant.title ??
+              publication.variant.content.title ??
+              publication.variant.caption?.split(/\n/u)[0] ??
+              publication.variant.content.coreIdea,
+            platform: publication.platform,
+            format: publication.variant.format,
+            pillar: publication.variant.content.pillar,
+            publishedAt: publication.publishedAt,
+            ...(snapshot
+              ? {
+                  capturedAt: snapshot.capturedAt,
+                  metrics: {
+                    impressions: snapshot.impressions,
+                    reach: snapshot.reach,
+                    views: snapshot.views,
+                    likes: snapshot.likes,
+                    comments: snapshot.comments,
+                    shares: snapshot.shares,
+                    saves: snapshot.saves,
+                    clicks: snapshot.clicks,
+                    completionRate: snapshot.completionRate,
+                  },
+                }
+              : {}),
+          },
+        ];
+      }),
+      now,
+    );
+    return { insights, ...dashboard };
+  });
 
   app.get('/api/agent-runs', async () =>
     prisma.agentRun.findMany({ orderBy: { startedAt: 'desc' }, take: 100 }),
@@ -808,6 +981,7 @@ export function buildApp() {
             'research_sources',
             'publishing_preferences',
             'content_pillars',
+            'content_channels',
           ],
         },
       },
@@ -827,6 +1001,31 @@ export function buildApp() {
     };
   });
 
+  app.get('/api/settings/channels/status', async () => {
+    try {
+      const integrations = await postizClient.getIntegrations();
+      return platforms.map((platform) => {
+        const identifiers = postizChannelIdentifiers[platform];
+        const matches = integrations.filter(
+          (integration) => !integration.disabled && identifiers.includes(integration.identifier),
+        );
+        return {
+          platform,
+          reachable: true,
+          connected: matches.length > 0,
+          integrationCount: matches.length,
+        };
+      });
+    } catch {
+      return platforms.map((platform) => ({
+        platform,
+        reachable: false,
+        connected: false,
+        integrationCount: 0,
+      }));
+    }
+  });
+
   app.get('/api/codex/status', async () => codexRuntime.status());
 
   app.get<{ Querystring: { limit?: string } }>('/api/codex/logs', async (request) => {
@@ -839,11 +1038,17 @@ export function buildApp() {
   });
 
   app.post<{
-    Body: { coreIdea?: string; objective?: string; pillar?: string };
+    Body: {
+      coreIdea?: string;
+      objective?: string;
+      pillar?: string;
+      coverMode?: 'NONE' | 'GENERATED';
+    };
   }>('/api/content/on-demand', async (request, reply) => {
     const coreIdea = request.body?.coreIdea?.trim() ?? '';
     const objective = request.body?.objective?.trim() || 'Create a meaningful 1122 post on demand';
     const pillar = await onDemandPillar(request.body?.pillar);
+    const coverMode = request.body?.coverMode ?? 'NONE';
     if (coreIdea.length < 40 || coreIdea.length > 2_000) {
       return reply.code(400).send({ error: 'Core idea must be between 40 and 2,000 characters' });
     }
@@ -851,16 +1056,33 @@ export function buildApp() {
       return reply.code(400).send({ error: 'Objective must be 500 characters or fewer' });
     }
     if (!pillar) return reply.code(400).send({ error: 'A valid content pillar is required' });
+    if (!['NONE', 'GENERATED'].includes(coverMode)) {
+      return reply.code(400).send({ error: 'Cover mode must be NONE or GENERATED' });
+    }
+
+    const channelSetting = await prisma.setting.findUnique({ where: { key: 'content_channels' } });
+    const configuredPlatforms = targetPlatformsForSource(channelSetting?.value, 'ORIGINAL');
+    const targetPlatforms =
+      coverMode === 'NONE'
+        ? configuredPlatforms.filter((platform) => platform !== 'INSTAGRAM')
+        : configuredPlatforms;
+    if (!targetPlatforms.length) {
+      return reply.code(400).send({
+        error: 'No-cover posts need at least one configured channel that supports text-only posts',
+      });
+    }
 
     const contentId = randomUUID();
     const created = await prisma.$transaction(async (tx) => {
       const content = await tx.content.create({
         data: {
           id: contentId,
-          contentType: 'TEXT',
+          contentType: coverMode === 'GENERATED' ? 'IMAGE' : 'TEXT',
+          coverMode,
           pillar,
           objective,
           sourceType: 'ORIGINAL',
+          targetPlatforms,
           sourceReference: `on-demand:${contentId}`,
           coreIdea,
           status: 'IDEA',
@@ -873,7 +1095,15 @@ export function buildApp() {
           entityType: 'Content',
           entityId: content.id,
           after: { status: content.status },
-          metadata: { pillar, objective },
+          metadata: {
+            pillar,
+            objective,
+            coverMode,
+            targetPlatforms,
+            excludedPlatforms: configuredPlatforms.filter(
+              (platform) => !targetPlatforms.includes(platform),
+            ),
+          },
         },
       });
       return content;
@@ -1019,10 +1249,50 @@ export function buildApp() {
   );
 
   app.post<{ Params: { id: string } }>('/api/content/:id/regenerate', async (request, reply) => {
+    const contentId = request.params.id;
+    const requestedBy = actor(request.headers);
     try {
-      return await approvals.regenerate(request.params.id, actor(request.headers));
+      await approvals.regenerate(contentId, requestedBy);
     } catch (error) {
       return approvalError(error, reply);
+    }
+    try {
+      const workflowId = await startWorkflow(
+        'onDemandPostWorkflow',
+        [contentId],
+        `content-regenerate-${contentId}-${randomUUID()}`,
+      );
+      await prisma.auditLog.create({
+        data: {
+          actor: requestedBy,
+          action: 'CONTENT_REGENERATION_QUEUED',
+          entityType: 'Content',
+          entityId: contentId,
+          after: { status: 'IDEA', workflowId },
+        },
+      });
+      return reply.code(202).send({ queued: true, contentId, workflowId });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await prisma.$transaction([
+        prisma.content.update({ where: { id: contentId }, data: { status: 'FAILED' } }),
+        prisma.auditLog.create({
+          data: {
+            actor: 'marketing-api',
+            action: 'CONTENT_GENERATION_FAILED',
+            entityType: 'Content',
+            entityId: contentId,
+            metadata: {
+              stage: 'REGENERATION_WORKFLOW_START',
+              error: message.slice(0, 1_000),
+            },
+          },
+        }),
+      ]);
+      return reply.code(503).send({
+        error: 'Regeneration was prepared, but its workflow could not start',
+        contentId,
+      });
     }
   });
 
@@ -1173,45 +1443,23 @@ export function buildApp() {
       endsAt?: string;
       audience?: string[];
       callToAction?: string;
+      postsPerDay?: number;
+      postingTimes?: string[];
       status?: string;
     };
   }>('/api/campaigns', async (request, reply) => {
-    const body = request.body ?? {};
-    if (
-      !body.name ||
-      !body.objective ||
-      !body.startsAt ||
-      !body.endsAt ||
-      !body.callToAction ||
-      !['LOW', 'MEDIUM', 'HIGH'].includes((body.priority ?? '').toUpperCase())
-    ) {
-      return reply.code(400).send({ error: 'Complete valid campaign fields are required' });
-    }
-    const startsAt = new Date(body.startsAt);
-    const endsAt = new Date(body.endsAt);
-    if (
-      !Number.isFinite(startsAt.getTime()) ||
-      !Number.isFinite(endsAt.getTime()) ||
-      endsAt <= startsAt
-    ) {
-      return reply.code(400).send({ error: 'Campaign end must be after its start' });
+    let values: CampaignValues;
+    try {
+      values = validateCampaignValues((request.body ?? {}) as Record<string, unknown>);
+    } catch (error) {
+      if (error instanceof CampaignValidationError) {
+        return reply.code(400).send({ error: error.message });
+      }
+      throw error;
     }
     return prisma.$transaction(async (tx) => {
       const campaign = await tx.campaign.create({
-        data: {
-          name: body.name!.trim(),
-          objective: body.objective!.trim(),
-          priority: body.priority!.toUpperCase(),
-          startsAt,
-          endsAt,
-          audience: body.audience ?? [],
-          callToAction: body.callToAction!.trim(),
-          status: ['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED'].includes(
-            (body.status ?? '').toUpperCase(),
-          )
-            ? body.status!.toUpperCase()
-            : 'DRAFT',
-        },
+        data: values,
       });
       await tx.auditLog.create({
         data: {
@@ -1219,7 +1467,7 @@ export function buildApp() {
           action: 'CAMPAIGN_CREATED',
           entityType: 'Campaign',
           entityId: campaign.id,
-          after: { name: campaign.name, status: campaign.status, priority: campaign.priority },
+          after: campaignAuditSnapshot(campaign),
         },
       });
       return campaign;
@@ -1228,29 +1476,47 @@ export function buildApp() {
 
   app.patch<{
     Params: { id: string };
-    Body: { status?: string; priority?: string; callToAction?: string; endsAt?: string };
+    Body: {
+      name?: string;
+      objective?: string;
+      priority?: string;
+      startsAt?: string;
+      endsAt?: string;
+      audience?: string[];
+      callToAction?: string;
+      postsPerDay?: number;
+      postingTimes?: string[];
+      status?: string;
+    };
   }>('/api/campaigns/:id', async (request, reply) => {
-    const body = request.body ?? {};
-    if (
-      body.status &&
-      !['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED'].includes(body.status.toUpperCase())
-    ) {
-      return reply.code(400).send({ error: 'Invalid campaign status' });
-    }
-    if (body.priority && !['LOW', 'MEDIUM', 'HIGH'].includes(body.priority.toUpperCase())) {
-      return reply.code(400).send({ error: 'Invalid campaign priority' });
-    }
-    const before = await prisma.campaign.findUnique({ where: { id: request.params.id } });
+    const before = await prisma.campaign.findFirst({
+      where: { id: request.params.id, status: { not: 'DELETED' } },
+    });
     if (!before) return reply.code(404).send({ error: 'Campaign was not found' });
+    let values: CampaignValues;
+    try {
+      values = validateCampaignValues(request.body ?? {}, {
+        name: before.name,
+        objective: before.objective,
+        priority: before.priority as CampaignValues['priority'],
+        startsAt: before.startsAt,
+        endsAt: before.endsAt,
+        audience: before.audience,
+        callToAction: before.callToAction,
+        postsPerDay: before.postsPerDay,
+        postingTimes: before.postingTimes,
+        status: before.status as CampaignValues['status'],
+      });
+    } catch (error) {
+      if (error instanceof CampaignValidationError) {
+        return reply.code(400).send({ error: error.message });
+      }
+      throw error;
+    }
     const updated = await prisma.$transaction(async (tx) => {
       const campaign = await tx.campaign.update({
         where: { id: before.id },
-        data: {
-          ...(body.status ? { status: body.status.toUpperCase() } : {}),
-          ...(body.priority ? { priority: body.priority.toUpperCase() } : {}),
-          ...(body.callToAction ? { callToAction: body.callToAction.trim() } : {}),
-          ...(body.endsAt ? { endsAt: new Date(body.endsAt) } : {}),
-        },
+        data: values,
       });
       await tx.auditLog.create({
         data: {
@@ -1258,13 +1524,36 @@ export function buildApp() {
           action: 'CAMPAIGN_UPDATED',
           entityType: 'Campaign',
           entityId: campaign.id,
-          before: { status: before.status, priority: before.priority },
-          after: { status: campaign.status, priority: campaign.priority },
+          before: campaignAuditSnapshot(before),
+          after: campaignAuditSnapshot(campaign),
         },
       });
       return campaign;
     });
     return updated;
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/campaigns/:id', async (request, reply) => {
+    const before = await prisma.campaign.findFirst({
+      where: { id: request.params.id, status: { not: 'DELETED' } },
+      include: { _count: { select: { dailyPlans: true } } },
+    });
+    if (!before) return reply.code(404).send({ error: 'Campaign was not found' });
+    await prisma.$transaction(async (tx) => {
+      await tx.campaign.update({ where: { id: before.id }, data: { status: 'DELETED' } });
+      await tx.auditLog.create({
+        data: {
+          actor: actor(request.headers),
+          action: 'CAMPAIGN_DELETED',
+          entityType: 'Campaign',
+          entityId: before.id,
+          before: campaignAuditSnapshot(before),
+          after: { status: 'DELETED' },
+          metadata: { preservedDailyPlans: before._count.dailyPlans },
+        },
+      });
+    });
+    return { deleted: true, id: before.id };
   });
 
   app.put<{ Params: { key: string }; Body: { value?: unknown } }>(
@@ -1380,6 +1669,32 @@ export function buildApp() {
   });
 
   return app;
+}
+
+function campaignAuditSnapshot(campaign: {
+  name: string;
+  objective: string;
+  priority: string;
+  startsAt: Date;
+  endsAt: Date;
+  audience: string[];
+  callToAction: string;
+  postsPerDay: number;
+  postingTimes: string[];
+  status: string;
+}) {
+  return {
+    name: campaign.name,
+    objective: campaign.objective,
+    priority: campaign.priority,
+    startsAt: campaign.startsAt.toISOString(),
+    endsAt: campaign.endsAt.toISOString(),
+    audience: campaign.audience,
+    callToAction: campaign.callToAction,
+    postsPerDay: campaign.postsPerDay,
+    postingTimes: campaign.postingTimes,
+    status: campaign.status,
+  };
 }
 
 const onDemandPillars = [

@@ -18,6 +18,13 @@ const template: BrandTemplate = {
   typography: { headline: 'headline', body: 'body' },
 };
 
+const landscapeTemplate: BrandTemplate = {
+  ...template,
+  id: 'linkedin',
+  width: 1200,
+  height: 627,
+};
+
 const brand: ValidBrandConfig = {
   colors: { background: '#001122', foreground: '#FFFFFF', accent: '#AA5500' },
   typography: { families: { primary: 'Official Sans' }, scale: { headline: 72, body: 36 } },
@@ -51,7 +58,14 @@ function dependencies(overrides: Partial<ImageGenerationDependencies> = {}) {
     generate: vi.fn(async () => ({
       data: Buffer.from('underlying'),
       mimeType: 'image/png',
-      model: 'image-test',
+      model: 'codex-cli:test',
+      trace: {
+        provider: 'codex-cli',
+        threadId: 'thread-test',
+        model: 'test',
+        logReference: 'ai-runs/test.jsonl',
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2, cachedInputTokens: 0 },
+      },
     })),
   };
   return {
@@ -87,8 +101,66 @@ describe('image generation worker', () => {
     );
     expect(deps.repository.markComplete).toHaveBeenCalledWith(
       expect.objectContaining({
-        underlyingPath: '/generated/images/content-1/underlying.png',
+        underlyings: [
+          expect.objectContaining({
+            orientation: 'portrait',
+            path: '/generated/images/content-1/underlying-portrait.png',
+          }),
+        ],
         outputs: [expect.objectContaining({ path: '/generated/images/content-1/instagram.png' })],
+      }),
+    );
+  });
+
+  it('generates separate source artwork for different aspect-ratio families', async () => {
+    const deps = dependencies({
+      brand: {
+        ...brand,
+        templates: new Map([
+          [template.id, template],
+          [landscapeTemplate.id, landscapeTemplate],
+        ]),
+      },
+    });
+    deps.repository.loadPending = async () => [
+      {
+        id: 'content-1',
+        coreIdea: 'Builders learn through iteration.',
+        visualBrief: 'A real prototype on a workbench with room for a headline.',
+        variants: [
+          {
+            id: 'variant-1',
+            platform: 'INSTAGRAM',
+            templateId: 'instagram-portrait',
+            headline: 'Iteration leaves evidence',
+          },
+          {
+            id: 'variant-2',
+            platform: 'LINKEDIN',
+            templateId: 'linkedin',
+            headline: 'Iteration leaves evidence',
+          },
+        ],
+      },
+    ];
+
+    await expect(processPendingImageGeneration(3, deps)).resolves.toMatchObject({
+      completed: 1,
+      outputs: 2,
+    });
+    expect(deps.generator.generate).toHaveBeenCalledTimes(2);
+    expect(deps.generator.generate).toHaveBeenCalledWith(
+      expect.objectContaining({ orientation: 'portrait' }),
+    );
+    expect(deps.generator.generate).toHaveBeenCalledWith(
+      expect.objectContaining({ orientation: 'landscape' }),
+    );
+    expect(deps.repository.markComplete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        underlyings: expect.arrayContaining([
+          expect.objectContaining({ orientation: 'portrait' }),
+          expect.objectContaining({ orientation: 'landscape' }),
+        ]),
       }),
     );
   });

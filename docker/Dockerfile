@@ -34,6 +34,10 @@ COPY brand ./brand
 COPY skills ./skills
 COPY campaigns ./campaigns
 COPY config ./config
+ARG VITE_API_URL=http://localhost:4100
+ARG VITE_POSTIZ_ADMIN_URL=http://localhost:4007
+ENV VITE_API_URL=${VITE_API_URL}
+ENV VITE_POSTIZ_ADMIN_URL=${VITE_POSTIZ_ADMIN_URL}
 RUN pnpm db:generate && pnpm build
 
 FROM base AS api

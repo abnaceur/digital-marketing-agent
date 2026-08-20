@@ -23,6 +23,7 @@ export interface ApprovalCandidate {
   riskLevel: RiskLevel;
   scores: Partial<QualityScores>;
   latestReviewDecision?: string;
+  hasPublications?: boolean;
 }
 
 export interface ContentEdit {
@@ -146,6 +147,12 @@ export class ApprovalService {
       throw new ApprovalPolicyError(
         'INVALID_STATE',
         'Only REVIEW or REJECTED content can be regenerated',
+      );
+    }
+    if (candidate.hasPublications) {
+      throw new ApprovalPolicyError(
+        'INVALID_STATE',
+        'Published or submitted content cannot be regenerated in place',
       );
     }
     return this.repository.queueRegeneration(contentId, actor);

@@ -10,6 +10,8 @@ export interface PlanningCandidate {
   score: number;
   authenticMedia: boolean;
   campaignId?: string;
+  campaignPostsPerDay?: number;
+  campaignPostingTimes?: string[];
   relatedTrendReference?: string;
   mediaMatchScore?: number;
 }

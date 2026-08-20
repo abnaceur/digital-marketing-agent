@@ -7,6 +7,7 @@ import {
   type DragEvent as ReactDragEvent,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -632,7 +633,16 @@ function PageContent({
   if (page === 'Today') return <TodayPlan data={data} mutate={mutate} reload={reload} />;
   if (page === 'Research') return <ResearchFeed data={data} />;
   if (page === 'Trends') return <TrendBoard data={data} />;
-  if (page === 'Ideas') return <ContentLibrary data={data} mode="ideas" loadDetail={mutate} />;
+  if (page === 'Ideas')
+    return (
+      <ContentLibrary
+        data={data}
+        mode="ideas"
+        loadDetail={mutate}
+        mutate={mutate}
+        reload={reload}
+      />
+    );
   if (page === 'Content Review') return <ReviewQueue data={data} mutate={mutate} reload={reload} />;
   if (page === 'Video Library') return <VideoLibrary data={data} mutate={mutate} reload={reload} />;
   if (page === 'Video Inbox') return <VideoInbox data={data} mutate={mutate} reload={reload} />;
@@ -1075,14 +1085,39 @@ function ContentLibrary({
   data,
   mode,
   loadDetail,
+  mutate,
+  reload,
 }: {
   data: unknown;
   mode: 'ideas' | 'memory';
   loadDetail?: (path: string) => Promise<unknown>;
+  mutate?: (path: string, init?: RequestInit) => Promise<unknown>;
+  reload?: () => Promise<void>;
 }) {
   const items = Array.isArray(data) ? data.filter(isRecord) : [];
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<JsonRecord | null>(null);
+  const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
+  const [regenerationErrors, setRegenerationErrors] = useState<Record<string, string>>({});
+  const regenerateIdea = async (event: ReactMouseEvent<HTMLButtonElement>, contentId: string) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!mutate || !reload || regeneratingId) return;
+    setRegeneratingId(contentId);
+    setRegenerationErrors((current) => ({ ...current, [contentId]: '' }));
+    try {
+      await mutate(`/api/content/${encodeURIComponent(contentId)}/regenerate`, { method: 'POST' });
+      await reload();
+    } catch (error) {
+      setRegenerationErrors((current) => ({
+        ...current,
+        [contentId]: error instanceof Error ? error.message : 'Could not regenerate this idea',
+      }));
+      await reload();
+    } finally {
+      setRegeneratingId(null);
+    }
+  };
   const filtered = items.filter((item) =>
     `${String(item.title ?? '')} ${String(item.coreIdea ?? '')} ${String(item.pillar ?? '')}`
       .toLowerCase()
@@ -1109,6 +1144,8 @@ function ContentLibrary({
       />
       <section className="content-grid">
         {filtered.map((item) => {
+          const contentId = String(item.id ?? '');
+          const isRejected = mode === 'ideas' && String(item.status ?? '') === 'REJECTED';
           const variants = Array.isArray(item.variants) ? item.variants.filter(isRecord) : [];
           const reviews = Array.isArray(item.reviews) ? item.reviews.filter(isRecord) : [];
           return (
@@ -1154,6 +1191,22 @@ function ContentLibrary({
                     ` · ${reviews.length} review${reviews.length === 1 ? '' : 's'}`}
                 </span>
               </div>
+              {isRejected && mutate && reload && (
+                <div className="content-regeneration">
+                  <button
+                    type="button"
+                    disabled={!contentId || regeneratingId !== null}
+                    onClick={(event) => void regenerateIdea(event, contentId)}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
+                    <Icon name="refresh" />
+                    {regeneratingId === contentId ? 'Regenerating…' : 'Regenerate idea'}
+                  </button>
+                  {regenerationErrors[contentId] && (
+                    <p role="alert">{regenerationErrors[contentId]}</p>
+                  )}
+                </div>
+              )}
             </article>
           );
         })}
@@ -1219,6 +1272,7 @@ function ContentDetailModal({
   const variants = Array.isArray(item.variants) ? item.variants.filter(isRecord) : [];
   const mediaAssets = Array.isArray(item.mediaAssets) ? item.mediaAssets.filter(isRecord) : [];
   const claims = Array.isArray(item.claims) ? item.claims.filter(isRecord) : [];
+  const reviews = Array.isArray(item.reviews) ? item.reviews.filter(isRecord) : [];
   const sourceVideo = isRecord(item.sourceVideo) ? item.sourceVideo : null;
 
   return (
@@ -1362,13 +1416,97 @@ function ContentDetailModal({
                 <small>{claims.length}</small>
               </div>
               <ul className="detail-claims">
-                {claims.map((claim) => (
-                  <li key={String(claim.id)}>
-                    <span>{String(claim.claim ?? '')}</span>
-                    <small>{Number(claim.confidence ?? 0)}% confidence</small>
-                  </li>
-                ))}
+                {claims.map((claim) => {
+                  const sources = Array.isArray(claim.sources)
+                    ? claim.sources.filter(isRecord)
+                    : [];
+                  return (
+                    <li key={String(claim.id)}>
+                      <span>{String(claim.claim ?? '')}</span>
+                      <small>{Number(claim.confidence ?? 0)}% confidence</small>
+                      {sources.length > 0 && (
+                        <div className="detail-claim-sources">
+                          {sources.map((source) => (
+                            <a
+                              href={String(source.url ?? '#')}
+                              target="_blank"
+                              rel="noreferrer"
+                              key={String(source.id ?? source.url)}
+                            >
+                              <Icon name="book" /> {String(source.title ?? source.url ?? 'Source')}
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
+            </section>
+          )}
+
+          {reviews.length > 0 && (
+            <section className="detail-section">
+              <div className="detail-section-heading">
+                <span className="eyebrow">Editorial review</span>
+                <small>
+                  {reviews.length} review{reviews.length === 1 ? '' : 's'}
+                </small>
+              </div>
+              <div className="detail-review-list">
+                {reviews.map((review, index) => {
+                  const feedback = Array.isArray(review.feedback)
+                    ? review.feedback.filter(isRecord)
+                    : [];
+                  const dimensions = [
+                    ['Meaningfulness', review.meaningfulness],
+                    ['Human voice', review.humanVoice],
+                    ['Originality', review.originality],
+                    ['Brand alignment', review.brandAlignment],
+                    ['Factual confidence', review.factualConfidence],
+                    ['Clarity', review.clarity],
+                    ['Platform fit', review.platformFit],
+                  ] as const;
+                  return (
+                    <article key={String(review.id ?? index)}>
+                      <div className="detail-review-heading">
+                        <div>
+                          <StatusBadge value={String(review.decision ?? 'REVIEWED')} />
+                          <span>
+                            {index === 0 ? 'Latest review' : `Review ${reviews.length - index}`}
+                          </span>
+                        </div>
+                        <strong>{Number(review.totalScore ?? 0)}/100</strong>
+                      </div>
+                      <div className="detail-review-scores">
+                        {dimensions.map(([label, value]) => (
+                          <span key={label}>
+                            <small>{label}</small>
+                            <b>{Number(value ?? 0)}</b>
+                          </span>
+                        ))}
+                      </div>
+                      <div className="detail-review-meta">
+                        <span>Reviewed by {String(review.reviewer ?? 'editorial agent')}</span>
+                        <span>{formatDateTime(review.createdAt)}</span>
+                      </div>
+                      {feedback.length > 0 && (
+                        <ul className="detail-review-feedback">
+                          {feedback.map((note, noteIndex) => (
+                            <li key={String(note.id ?? noteIndex)}>
+                              <Icon name="alert" />
+                              <span>
+                                <b>{humanize(String(note.reason ?? 'Editorial note'))}</b>
+                                {Boolean(note.note) && <small>{String(note.note)}</small>}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
             </section>
           )}
         </div>
@@ -1713,9 +1851,26 @@ function VideoInbox({
 }
 
 function Insights({ data }: { data: unknown }) {
-  const items = Array.isArray(data) ? data.filter(isRecord) : [];
+  const response = isRecord(data) ? data : {};
+  const items = Array.isArray(response.insights)
+    ? response.insights.filter(isRecord)
+    : Array.isArray(data)
+      ? data.filter(isRecord)
+      : [];
+  const overview = isRecord(response.overview) ? response.overview : {};
+  const comparison = isRecord(response.comparison) ? response.comparison : {};
+  const currentPeriod = isRecord(comparison.current) ? comparison.current : {};
+  const previousPeriod = isRecord(comparison.previous) ? comparison.previous : {};
+  const breakdowns = isRecord(response.breakdowns) ? response.breakdowns : {};
+  const weeklyTrend = Array.isArray(response.weeklyTrend)
+    ? response.weeklyTrend.filter(isRecord)
+    : [];
+  const topPosts = Array.isArray(response.topPosts) ? response.topPosts.filter(isRecord) : [];
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [showHistory, setShowHistory] = useState(false);
+  const [breakdownDimension, setBreakdownDimension] = useState<'platform' | 'format' | 'pillar'>(
+    'platform',
+  );
   const now = Date.now();
   const active = items.filter((item) => {
     if (!item.validUntil) return true;
@@ -1725,140 +1880,535 @@ function Insights({ data }: { data: unknown }) {
   const visible = (showHistory ? items : active).filter(
     (item) => typeFilter === 'ALL' || String(item.type) === typeFilter,
   );
-  const strongestLift = active.reduce((maximum, item) => {
+  const evidenceBacked = active.filter((item) => Number(item.confidence ?? 0) >= 55);
+  const sortedByLift = [...evidenceBacked].sort((left, right) => {
+    const leftEvidence = isRecord(left.evidence) ? left.evidence : {};
+    const rightEvidence = isRecord(right.evidence) ? right.evidence : {};
+    return Number(rightEvidence.liftPercent ?? 0) - Number(leftEvidence.liftPercent ?? 0);
+  });
+  const scaleSignal = sortedByLift.find((item) => {
     const evidence = isRecord(item.evidence) ? item.evidence : {};
-    return Math.max(maximum, Number(evidence.liftPercent ?? 0));
-  }, 0);
+    return Number(evidence.liftPercent ?? 0) > 0;
+  });
+  const watchSignal = [...sortedByLift].reverse().find((item) => {
+    const evidence = isRecord(item.evidence) ? item.evidence : {};
+    return Number(evidence.liftPercent ?? 0) < 0;
+  });
+  const missingTypes = insightTypes.filter(
+    (type) => !active.some((item) => String(item.type) === type.id),
+  );
+  const selectedBreakdown = Array.isArray(breakdowns[breakdownDimension])
+    ? (breakdowns[breakdownDimension] as unknown[]).filter(isRecord)
+    : [];
+  const maxBreakdownRate = Math.max(
+    1,
+    ...selectedBreakdown.map((item) => Number(item.engagementRate ?? 0)),
+  );
+  const maxWeeklyExposure = Math.max(1, ...weeklyTrend.map((item) => Number(item.exposure ?? 0)));
+  const measured = Number(overview.measured ?? 0);
+  const published = Number(overview.publications ?? 0);
+  const coverage = Number(overview.coveragePercent ?? 0);
+  const latestCapture = overview.lastCapturedAt;
+
   return (
-    <div className="insights-view">
-      <section className="insight-summary-grid" aria-label="Performance insight summary">
-        <article>
-          <span>Active insights</span>
-          <strong>{active.length}</strong>
-          <small>Currently valid lessons</small>
-        </article>
-        <article>
-          <span>Insight coverage</span>
-          <strong>{new Set(active.map((item) => String(item.type))).size}/6</strong>
-          <small>Performance dimensions</small>
-        </article>
-        <article>
-          <span>Strongest lift</span>
-          <strong>
-            {strongestLift >= 0 ? '+' : ''}
-            {strongestLift}%
-          </strong>
-          <small>Compared with baseline</small>
-        </article>
-      </section>
-
-      <section className="insight-type-grid" aria-label="Insight types">
-        {insightTypes.map((type) => {
-          const count = active.filter((item) => String(item.type) === type.id).length;
-          return (
-            <button
-              type="button"
-              className={typeFilter === type.id ? 'active' : ''}
-              key={type.id}
-              onClick={() => setTypeFilter(typeFilter === type.id ? 'ALL' : type.id)}
-            >
-              <span className="settings-icon">
-                <Icon name={type.icon} />
-              </span>
-              <span>
-                <b>{type.label}</b>
-                <small>{type.help}</small>
-              </span>
-              <strong>{count}</strong>
-            </button>
-          );
-        })}
-      </section>
-
-      <div className="collection-toolbar insight-toolbar">
-        <div>
-          <strong>{visible.length}</strong>
-          <span>{showHistory ? 'saved insights' : 'active insights'}</span>
+    <div className="insights-view performance-insights">
+      <section className="performance-hero">
+        <div className="performance-hero-copy">
+          <span className="eyebrow">90-day performance pulse</span>
+          <h2>
+            {measured > 0
+              ? `${formatCompactNumber(Number(overview.exposure ?? 0))} measured exposure across ${measured} publications`
+              : 'Performance evidence will appear as publishing metrics arrive'}
+          </h2>
+          <p>
+            Exposure uses the best available reach signal per publication. Recommendations only
+            become planning signals when at least five comparable posts support them.
+          </p>
         </div>
-        <div className="toolbar-controls">
-          <div className="filter-tabs">
-            <button className={!showHistory ? 'active' : ''} onClick={() => setShowHistory(false)}>
-              Current
-            </button>
-            <button className={showHistory ? 'active' : ''} onClick={() => setShowHistory(true)}>
-              Include history
-            </button>
+        <div className={`performance-freshness ${latestCapture ? 'live' : ''}`}>
+          <span />
+          <div>
+            <b>{latestCapture ? 'Metrics connected' : 'Awaiting metrics'}</b>
+            <small>
+              {latestCapture
+                ? `Last captured ${formatDateTime(latestCapture)}`
+                : 'No snapshots yet'}
+            </small>
           </div>
-          {typeFilter !== 'ALL' && (
-            <button onClick={() => setTypeFilter('ALL')}>Clear type filter</button>
-          )}
         </div>
-      </div>
+      </section>
 
-      {visible.length === 0 ? (
-        <Empty
-          message="Insights appear after at least five comparable published posts have normalized performance metrics. Missing types remain visible above so coverage gaps are explicit."
-          icon="chart"
+      <section className="performance-kpi-grid" aria-label="Performance overview">
+        <PerformanceMetric
+          icon="people"
+          label="Measured exposure"
+          value={formatCompactNumber(Number(overview.exposure ?? 0))}
+          note="Impressions, then reach or views"
         />
-      ) : (
-        <section className="insight-grid">
-          {visible.map((item) => {
-            const type = insightTypes.find((candidate) => candidate.id === String(item.type));
-            const evidence = isRecord(item.evidence) ? item.evidence : {};
-            const isActive = !item.validUntil || new Date(String(item.validUntil)).getTime() >= now;
-            return (
-              <article className="insight-card" key={String(item.id)}>
-                <div className="card-topline">
-                  <span className="settings-icon">
-                    <Icon name={type?.icon ?? 'chart'} />
+        <PerformanceMetric
+          icon="chart"
+          label="Engagement rate"
+          value={`${formatDecimal(Number(overview.engagementRate ?? 0))}%`}
+          note={`${formatCompactNumber(Number(overview.engagement ?? 0))} likes, comments, shares and saves`}
+        />
+        <PerformanceMetric
+          icon="send"
+          label="Meaningful actions"
+          value={formatCompactNumber(Number(overview.meaningfulActions ?? 0))}
+          note={`${formatCompactNumber(Number(overview.clicks ?? 0))} clicks · includes shares and saves`}
+        />
+        <PerformanceMetric
+          icon="shield"
+          label="Metric coverage"
+          value={`${coverage}%`}
+          note={`${measured} of ${published} published platform posts measured`}
+          tone={coverage >= 80 ? 'positive' : coverage > 0 ? 'warning' : 'neutral'}
+        />
+      </section>
+
+      <section className="performance-comparison" aria-label="Thirty day comparison">
+        <div className="performance-section-heading">
+          <div>
+            <span className="eyebrow">Momentum</span>
+            <h2>Last 30 days vs previous 30</h2>
+          </div>
+          <small>{Number(currentPeriod.publications ?? 0)} recent publications</small>
+        </div>
+        <div className="comparison-grid">
+          <ComparisonMetric
+            label="Exposure"
+            current={formatCompactNumber(Number(currentPeriod.exposure ?? 0))}
+            previous={formatCompactNumber(Number(previousPeriod.exposure ?? 0))}
+            change={nullableNumber(comparison.exposureChangePercent)}
+            suffix="%"
+          />
+          <ComparisonMetric
+            label="Engagement rate"
+            current={`${formatDecimal(Number(currentPeriod.engagementRate ?? 0))}%`}
+            previous={`${formatDecimal(Number(previousPeriod.engagementRate ?? 0))}%`}
+            change={nullableNumber(comparison.engagementRateChange)}
+            suffix=" pp"
+          />
+          <ComparisonMetric
+            label="Meaningful actions"
+            current={formatCompactNumber(Number(currentPeriod.meaningfulActions ?? 0))}
+            previous={formatCompactNumber(Number(previousPeriod.meaningfulActions ?? 0))}
+            change={nullableNumber(comparison.meaningfulActionsChangePercent)}
+            suffix="%"
+          />
+          <div className="comparison-context">
+            <small>Evidence coverage</small>
+            <strong>
+              {Number(currentPeriod.measured ?? 0)}/{Number(currentPeriod.publications ?? 0)}
+            </strong>
+            <span>recent publications have metrics</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="performance-actions" aria-label="Recommended marketing actions">
+        <ActionableInsight
+          tone="positive"
+          icon="spark"
+          label="What to scale"
+          title={
+            scaleSignal
+              ? insightActionTitle(scaleSignal)
+              : 'Keep collecting comparable results before scaling a pattern'
+          }
+          detail={
+            scaleSignal
+              ? `${Number(scaleSignal.confidence ?? 0)}% confidence · ${Number(scaleSignal.sampleSize ?? 0)} posts`
+              : 'No positive signal has crossed the evidence threshold yet.'
+          }
+        />
+        <ActionableInsight
+          tone="warning"
+          icon="alert"
+          label="What to review"
+          title={
+            watchSignal
+              ? insightActionTitle(watchSignal)
+              : 'No evidence-backed underperforming pattern is active'
+          }
+          detail={
+            watchSignal
+              ? `${Number(watchSignal.confidence ?? 0)}% confidence · compare the creative before changing strategy`
+              : 'This is good, but continue monitoring as the sample grows.'
+          }
+        />
+        <ActionableInsight
+          tone="info"
+          icon="radar"
+          label="Evidence gap"
+          title={
+            missingTypes.length > 0
+              ? `Need more comparable data for ${missingTypes
+                  .slice(0, 3)
+                  .map((type) => type.label.toLocaleLowerCase('en'))
+                  .join(', ')}`
+              : coverage < 80
+                ? 'Improve metric coverage before making broader comparisons'
+                : 'All six learning dimensions have active evidence'
+          }
+          detail={`${new Set(active.map((item) => String(item.type))).size}/6 dimensions covered · ${coverage}% publication coverage`}
+        />
+      </section>
+
+      <section className="performance-analysis-grid">
+        <section className="performance-panel performance-trend-panel">
+          <div className="performance-section-heading">
+            <div>
+              <span className="eyebrow">Six-week signal</span>
+              <h2>Exposure and engagement trend</h2>
+            </div>
+            <small>Weekly published cohorts</small>
+          </div>
+          {weeklyTrend.some((item) => Number(item.measured ?? 0) > 0) ? (
+            <div className="performance-chart" aria-label="Weekly performance chart">
+              {weeklyTrend.map((item) => {
+                const exposure = Number(item.exposure ?? 0);
+                return (
+                  <article key={String(item.start)}>
+                    <div className="performance-bar-track">
+                      <span
+                        style={{
+                          height: `${Math.max(5, (exposure / maxWeeklyExposure) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                    <b>{formatCompactNumber(exposure)}</b>
+                    <small>{formatShortDate(item.start)}</small>
+                    <em>{formatDecimal(Number(item.engagementRate ?? 0))}% ER</em>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <PerformanceEmpty message="Weekly trends will appear after published posts receive metric snapshots." />
+          )}
+        </section>
+
+        <section className="performance-panel performance-breakdown-panel">
+          <div className="performance-section-heading">
+            <div>
+              <span className="eyebrow">Performance mix</span>
+              <h2>What is earning engagement</h2>
+            </div>
+          </div>
+          <div className="performance-dimension-tabs" role="group" aria-label="Breakdown dimension">
+            {(['platform', 'format', 'pillar'] as const).map((dimension) => (
+              <button
+                className={breakdownDimension === dimension ? 'active' : ''}
+                type="button"
+                onClick={() => setBreakdownDimension(dimension)}
+                key={dimension}
+              >
+                {humanize(dimension)}
+              </button>
+            ))}
+          </div>
+          {selectedBreakdown.length > 0 ? (
+            <div className="performance-breakdown-list">
+              {selectedBreakdown.slice(0, 6).map((item, index) => (
+                <article key={String(item.key)}>
+                  <span className="breakdown-rank">{String(index + 1).padStart(2, '0')}</span>
+                  <div>
+                    <span>
+                      <b>{humanize(String(item.key ?? 'Unknown'))}</b>
+                      <small>{Number(item.measured ?? 0)} measured</small>
+                    </span>
+                    <i>
+                      <span
+                        style={{
+                          width: `${Math.max(
+                            3,
+                            (Number(item.engagementRate ?? 0) / maxBreakdownRate) * 100,
+                          )}%`,
+                        }}
+                      />
+                    </i>
+                  </div>
+                  <strong>{formatDecimal(Number(item.engagementRate ?? 0))}%</strong>
+                  <small>{formatCompactNumber(Number(item.exposure ?? 0))} exposure</small>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <PerformanceEmpty message="No measured breakdown is available for this dimension yet." />
+          )}
+        </section>
+      </section>
+
+      <section className="performance-panel top-content-panel">
+        <div className="performance-section-heading">
+          <div>
+            <span className="eyebrow">Creative leaderboard</span>
+            <h2>Top measured publications</h2>
+            <p>Ranked by normalized engagement and completion—not reach alone.</p>
+          </div>
+          <small>Top {Math.min(topPosts.length, 8)} in the 90-day window</small>
+        </div>
+        {topPosts.length > 0 ? (
+          <div className="top-content-table">
+            <header>
+              <span>Publication</span>
+              <span>Channel</span>
+              <span>Exposure</span>
+              <span>Engagement</span>
+              <span>Actions</span>
+            </header>
+            {topPosts.map((item, index) => (
+              <article key={String(item.id)}>
+                <div className="top-content-name">
+                  <i>{index + 1}</i>
+                  <span>
+                    <b>{String(item.title ?? 'Untitled publication')}</b>
+                    <small>
+                      {humanize(String(item.pillar ?? ''))} · {formatDate(item.publishedAt)}
+                    </small>
                   </span>
-                  <StatusBadge value={isActive ? 'ACTIVE' : 'HISTORICAL'} />
                 </div>
-                <span className="eyebrow">
-                  {type?.label ?? humanize(String(item.type ?? 'Insight'))}
-                </span>
-                <h2>{String(item.statement ?? item.title ?? 'Performance insight')}</h2>
-                <p>{type?.help ?? 'Evidence-backed performance lesson.'}</p>
-                <div className="insight-evidence-grid">
-                  <span>
-                    <small>Confidence</small>
-                    <b>{Number(item.confidence ?? 0)}%</b>
-                  </span>
-                  <span>
-                    <small>Sample</small>
-                    <b>{Number(item.sampleSize ?? 0)} posts</b>
-                  </span>
-                  <span>
-                    <small>Lift</small>
-                    <b>
-                      {Number(evidence.liftPercent ?? 0) >= 0 ? '+' : ''}
-                      {Number(evidence.liftPercent ?? 0)}%
-                    </b>
-                  </span>
-                  <span>
-                    <small>Dimension</small>
-                    <b>{humanize(String(evidence.key ?? '—'))}</b>
-                  </span>
-                </div>
-                <div
-                  className="confidence-track"
-                  aria-label={`${Number(item.confidence ?? 0)} percent confidence`}
-                >
-                  <span
-                    style={{
-                      width: `${Math.max(0, Math.min(100, Number(item.confidence ?? 0)))}%`,
-                    }}
-                  />
-                </div>
-                <footer>
-                  <span>Valid from {formatDate(item.validFrom)}</span>
-                  {Boolean(item.validUntil) && <span>Until {formatDate(item.validUntil)}</span>}
-                </footer>
+                <span>{humanize(String(item.platform ?? '—'))}</span>
+                <strong>{formatCompactNumber(Number(item.exposure ?? 0))}</strong>
+                <strong>{formatDecimal(Number(item.engagementRate ?? 0))}%</strong>
+                <strong>{formatCompactNumber(Number(item.meaningfulActions ?? 0))}</strong>
               </article>
+            ))}
+          </div>
+        ) : (
+          <PerformanceEmpty message="Top publications will appear when Postiz metrics are captured." />
+        )}
+      </section>
+
+      <section className="learned-insights-section">
+        <div className="performance-section-heading learned-insights-heading">
+          <div>
+            <span className="eyebrow">Evidence library</span>
+            <h2>Learned performance insights</h2>
+            <p>Reusable patterns derived from comparable published work.</p>
+          </div>
+          <div>
+            <strong>{active.length}</strong>
+            <small>active lessons</small>
+          </div>
+        </div>
+
+        <section className="insight-type-grid" aria-label="Insight types">
+          {insightTypes.map((type) => {
+            const count = active.filter((item) => String(item.type) === type.id).length;
+            return (
+              <button
+                type="button"
+                className={typeFilter === type.id ? 'active' : ''}
+                key={type.id}
+                onClick={() => setTypeFilter(typeFilter === type.id ? 'ALL' : type.id)}
+              >
+                <span className="settings-icon">
+                  <Icon name={type.icon} />
+                </span>
+                <span>
+                  <b>{type.label}</b>
+                  <small>{type.help}</small>
+                </span>
+                <strong>{count}</strong>
+              </button>
             );
           })}
         </section>
-      )}
+
+        <div className="collection-toolbar insight-toolbar">
+          <div>
+            <strong>{visible.length}</strong>
+            <span>{showHistory ? 'saved insights' : 'active insights'}</span>
+          </div>
+          <div className="toolbar-controls">
+            <div className="filter-tabs">
+              <button
+                type="button"
+                className={!showHistory ? 'active' : ''}
+                onClick={() => setShowHistory(false)}
+              >
+                Current
+              </button>
+              <button
+                type="button"
+                className={showHistory ? 'active' : ''}
+                onClick={() => setShowHistory(true)}
+              >
+                Include history
+              </button>
+            </div>
+            {typeFilter !== 'ALL' && (
+              <button type="button" onClick={() => setTypeFilter('ALL')}>
+                Clear type filter
+              </button>
+            )}
+          </div>
+        </div>
+
+        {visible.length === 0 ? (
+          <Empty
+            message="Insights appear after at least five comparable published posts have normalized performance metrics. Missing types remain visible above so coverage gaps are explicit."
+            icon="chart"
+          />
+        ) : (
+          <section className="insight-grid">
+            {visible.map((item) => {
+              const type = insightTypes.find((candidate) => candidate.id === String(item.type));
+              const evidence = isRecord(item.evidence) ? item.evidence : {};
+              const isActive =
+                !item.validUntil || new Date(String(item.validUntil)).getTime() >= now;
+              const lift = Number(evidence.liftPercent ?? 0);
+              return (
+                <article className="insight-card" key={String(item.id)}>
+                  <div className="card-topline">
+                    <span className="settings-icon">
+                      <Icon name={type?.icon ?? 'chart'} />
+                    </span>
+                    <StatusBadge value={isActive ? 'ACTIVE' : 'HISTORICAL'} />
+                  </div>
+                  <div className="insight-card-copy">
+                    <span className="eyebrow">
+                      {type?.label ?? humanize(String(item.type ?? 'Insight'))}
+                    </span>
+                    <h2>{String(item.statement ?? item.title ?? 'Performance insight')}</h2>
+                    <p>{type?.help ?? 'Evidence-backed performance lesson.'}</p>
+                  </div>
+                  <div className="insight-evidence-grid">
+                    <span>
+                      <small>Confidence</small>
+                      <b>{Number(item.confidence ?? 0)}%</b>
+                    </span>
+                    <span>
+                      <small>Sample</small>
+                      <b>{Number(item.sampleSize ?? 0)} posts</b>
+                    </span>
+                    <span className={lift >= 0 ? 'positive' : 'negative'}>
+                      <small>Lift</small>
+                      <b>
+                        {lift >= 0 ? '+' : ''}
+                        {lift}%
+                      </b>
+                    </span>
+                    <span>
+                      <small>Dimension</small>
+                      <b>{humanize(String(evidence.key ?? '—'))}</b>
+                    </span>
+                  </div>
+                  <div
+                    className="confidence-track"
+                    aria-label={`${Number(item.confidence ?? 0)} percent confidence`}
+                  >
+                    <span
+                      style={{
+                        width: `${Math.max(0, Math.min(100, Number(item.confidence ?? 0)))}%`,
+                      }}
+                    />
+                  </div>
+                  <footer>
+                    <span>Valid from {formatDate(item.validFrom)}</span>
+                    {Boolean(item.validUntil) && <span>Until {formatDate(item.validUntil)}</span>}
+                  </footer>
+                </article>
+              );
+            })}
+          </section>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function PerformanceMetric({
+  icon,
+  label,
+  value,
+  note,
+  tone = 'neutral',
+}: {
+  icon: IconName;
+  label: string;
+  value: string;
+  note: string;
+  tone?: 'positive' | 'warning' | 'neutral';
+}) {
+  return (
+    <article className={`performance-metric ${tone}`}>
+      <span className="performance-metric-icon">
+        <Icon name={icon} />
+      </span>
+      <div>
+        <small>{label}</small>
+        <strong>{value}</strong>
+        <span>{note}</span>
+      </div>
+    </article>
+  );
+}
+
+function ComparisonMetric({
+  label,
+  current,
+  previous,
+  change,
+  suffix,
+}: {
+  label: string;
+  current: string;
+  previous: string;
+  change: number | null;
+  suffix: string;
+}) {
+  const tone = change === null || change === 0 ? 'neutral' : change > 0 ? 'positive' : 'negative';
+  return (
+    <article className="comparison-metric">
+      <small>{label}</small>
+      <div>
+        <strong>{current}</strong>
+        <span className={tone}>
+          {change === null
+            ? 'New signal'
+            : `${change > 0 ? '+' : ''}${formatDecimal(change)}${suffix}`}
+        </span>
+      </div>
+      <p>Previous period: {previous}</p>
+    </article>
+  );
+}
+
+function ActionableInsight({
+  tone,
+  icon,
+  label,
+  title,
+  detail,
+}: {
+  tone: 'positive' | 'warning' | 'info';
+  icon: IconName;
+  label: string;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <article className={`actionable-insight ${tone}`}>
+      <span>
+        <Icon name={icon} />
+      </span>
+      <div>
+        <small>{label}</small>
+        <strong>{title}</strong>
+        <p>{detail}</p>
+      </div>
+    </article>
+  );
+}
+
+function PerformanceEmpty({ message }: { message: string }) {
+  return (
+    <div className="performance-empty">
+      <Icon name="chart" />
+      <p>{message}</p>
     </div>
   );
 }
@@ -1965,10 +2515,12 @@ function ReviewQueue({
   const [coreIdea, setCoreIdea] = useState('');
   const [objective, setObjective] = useState('Create a meaningful 1122 post on demand');
   const [pillar, setPillar] = useState('1122');
+  const [coverMode, setCoverMode] = useState<'NONE' | 'GENERATED'>('NONE');
   const [availablePillars, setAvailablePillars] = useState<ContentPillarDefinition[]>(
     normalizePillars(undefined),
   );
   const [requestStatus, setRequestStatus] = useState('');
+  const [selectedPost, setSelectedPost] = useState<JsonRecord | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -2005,7 +2557,7 @@ function ReviewQueue({
     try {
       const result = await mutate('/api/content/on-demand', {
         method: 'POST',
-        body: JSON.stringify({ coreIdea, objective, pillar }),
+        body: JSON.stringify({ coreIdea, objective, pillar, coverMode }),
       });
       const contentId = isRecord(result) ? String(result.contentId ?? '') : '';
       setRequestStatus(
@@ -2086,6 +2638,18 @@ function ReviewQueue({
               ))}
             </select>
           </label>
+          <label>
+            <span>Cover image</span>
+            <select
+              value={coverMode}
+              onChange={(event) =>
+                setCoverMode(event.target.value === 'GENERATED' ? 'GENERATED' : 'NONE')
+              }
+            >
+              <option value="NONE">No cover (skip media-only channels)</option>
+              <option value="GENERATED">Generate platform covers</option>
+            </select>
+          </label>
         </div>
         <button className="primary form-submit" type="submit">
           <Icon name="spark" /> Generate and verify
@@ -2113,6 +2677,9 @@ function ReviewQueue({
           <ScoreRow item={item} />
           <ReviewEvidence item={item} />
           <div className="actions">
+            <button className="review-open-button" onClick={() => setSelectedPost(item)}>
+              <Icon name="eye" /> Open full post
+            </button>
             <button className="primary" onClick={() => void action(String(item.id), 'approve')}>
               <Icon name="check" /> Approve
             </button>
@@ -2140,6 +2707,13 @@ function ReviewQueue({
           </div>
         </article>
       ))}
+      {selectedPost && (
+        <ContentDetailModal
+          initialItem={selectedPost}
+          loadDetail={mutate}
+          onClose={() => setSelectedPost(null)}
+        />
+      )}
     </section>
   );
 }
@@ -2205,144 +2779,716 @@ function Campaigns({
   reload: () => Promise<void>;
 }) {
   const items = Array.isArray(data) ? (data as JsonRecord[]) : [];
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [selected, setSelected] = useState<JsonRecord | null>(null);
+  const [modalMode, setModalMode] = useState<'view' | 'edit' | 'delete'>('view');
+  const [requestStatus, setRequestStatus] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [newPostingTimes, setNewPostingTimes] = useState(() => campaignDefaultTimes(3));
+  const normalizedQuery = query.trim().toLocaleLowerCase('en');
+  const filtered = items.filter((item) => {
+    if (statusFilter !== 'ALL' && String(item.status) !== statusFilter) return false;
+    if (!normalizedQuery) return true;
+    const audience = Array.isArray(item.audience) ? item.audience.join(' ') : '';
+    return [item.name, item.objective, item.callToAction, audience]
+      .join(' ')
+      .toLocaleLowerCase('en')
+      .includes(normalizedQuery);
+  });
+  const counts = Object.fromEntries(
+    ['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED'].map((status) => [
+      status,
+      items.filter((item) => item.status === status).length,
+    ]),
+  );
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
-    await mutate('/api/campaigns', {
-      method: 'POST',
-      body: JSON.stringify({
-        ...values,
-        audience: String(values.audience ?? '')
-          .split(',')
-          .map((value) => value.trim())
-          .filter(Boolean),
-      }),
-    });
-    form.reset();
-    await reload();
+    const formData = new FormData(form);
+    const values = Object.fromEntries(formData);
+    setSubmitting(true);
+    setRequestStatus('Creating campaign…');
+    try {
+      await mutate('/api/campaigns', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...values,
+          audience: parseAudience(values.audience),
+          postsPerDay: Number(values.postsPerDay),
+          postingTimes: formData.getAll('postingTimes').map(String),
+        }),
+      });
+      form.reset();
+      setNewPostingTimes(campaignDefaultTimes(3));
+      setRequestStatus('Campaign created and added to the portfolio.');
+      await reload();
+    } catch (error) {
+      setRequestStatus(error instanceof Error ? error.message : 'Could not create the campaign.');
+    } finally {
+      setSubmitting(false);
+    }
   };
-  const setStatus = async (id: string, status: string) => {
-    await mutate(`/api/campaigns/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
-    });
-    await reload();
+
+  const openCampaign = (item: JsonRecord, mode: 'view' | 'edit' | 'delete') => {
+    setSelected(item);
+    setModalMode(mode);
   };
+
   return (
-    <section className="campaign-layout">
-      <form className="campaign-form panel" onSubmit={(event) => void submit(event)}>
-        <div className="form-heading">
-          <span className="settings-icon">
-            <Icon name="flag" />
-          </span>
-          <div>
-            <span className="eyebrow">New campaign</span>
-            <h2>Define the brief</h2>
-            <p>Give the agent a clear objective, audience, and call to action.</p>
-          </div>
-        </div>
-        <label>
-          <span>Campaign name</span>
-          <input name="name" placeholder="e.g. Builder judgment in practice" required />
-        </label>
-        <label>
-          <span>Business objective</span>
-          <textarea
-            name="objective"
-            placeholder="What should this campaign change or make clearer?"
-            rows={3}
-            required
-          />
-        </label>
-        <div className="form-grid">
-          <label>
-            <span>Priority</span>
-            <select name="priority" defaultValue="HIGH">
-              <option value="HIGH">High</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="LOW">Low</option>
-            </select>
-          </label>
-          <label>
-            <span>Starting status</span>
-            <select name="status" defaultValue="DRAFT">
-              <option value="DRAFT">Draft</option>
-              <option value="ACTIVE">Active</option>
-            </select>
-          </label>
-          <label>
-            <span>Starts</span>
-            <input name="startsAt" type="datetime-local" required />
-          </label>
-          <label>
-            <span>Ends</span>
-            <input name="endsAt" type="datetime-local" required />
-          </label>
-        </div>
-        <label>
-          <span>Audience</span>
-          <input name="audience" placeholder="Students, builders, technical learners" />
-        </label>
-        <label>
-          <span>Call to action</span>
-          <input name="callToAction" placeholder="What should the audience do next?" required />
-        </label>
-        <button className="primary form-submit" type="submit">
-          <Icon name="plus" /> Create campaign
-        </button>
-      </form>
-      <section className="campaign-list">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">Campaign portfolio</span>
-            <h2>
-              {items.length} campaign{items.length === 1 ? '' : 's'}
-            </h2>
-          </div>
-        </div>
-        {items.map((item) => (
-          <article className="campaign-card" key={String(item.id)}>
-            <div className="card-topline">
-              <span className="eyebrow">{String(item.priority ?? 'MEDIUM')} priority</span>
-              <StatusBadge value={String(item.status ?? 'DRAFT')} />
-            </div>
-            <h2>{String(item.name ?? 'Untitled campaign')}</h2>
-            <p>{String(item.objective)}</p>
-            {Array.isArray(item.audience) && (
-              <div className="chip-row">
-                {item.audience.map((audience) => (
-                  <span key={String(audience)}>{String(audience)}</span>
-                ))}
-              </div>
-            )}
-            <div className="campaign-cta">
-              <Icon name="flag" />
-              <span>
-                <small>Call to action</small>
-                <b>{String(item.callToAction ?? 'Not set')}</b>
-              </span>
-            </div>
-            <footer>
-              <span>
-                <Icon name="calendar" /> {formatDate(item.startsAt)} – {formatDate(item.endsAt)}
-              </span>
-              <div className="actions compact">
-                {['ACTIVE', 'PAUSED', 'COMPLETED'].map((status) => (
-                  <button
-                    className={String(item.status) === status ? 'active' : ''}
-                    key={status}
-                    onClick={() => void setStatus(String(item.id), status)}
-                  >
-                    {humanize(status.toLowerCase())}
-                  </button>
-                ))}
-              </div>
-            </footer>
-          </article>
+    <section className="campaign-workspace">
+      <section className="campaign-overview" aria-label="Campaign status overview">
+        {[
+          ['ACTIVE', 'Active now', 'Live briefs guiding content'],
+          ['DRAFT', 'Drafts', 'Briefs still being prepared'],
+          ['PAUSED', 'Paused', 'Campaigns on hold'],
+          ['COMPLETED', 'Completed', 'Finished campaign work'],
+        ].map(([status, label, description]) => (
+          <button
+            className={statusFilter === status ? 'campaign-stat active' : 'campaign-stat'}
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === status ? 'ALL' : status)}
+            key={status}
+          >
+            <span>
+              <i className={`campaign-stat-dot ${status.toLocaleLowerCase('en')}`} />
+              {label}
+            </span>
+            <strong>{counts[status] ?? 0}</strong>
+            <small>{description}</small>
+          </button>
         ))}
       </section>
+
+      <section className="campaign-layout">
+        <form className="campaign-form panel" onSubmit={(event) => void submit(event)}>
+          <div className="form-heading">
+            <span className="settings-icon">
+              <Icon name="flag" />
+            </span>
+            <div>
+              <span className="eyebrow">New campaign</span>
+              <h2>Define the brief</h2>
+              <p>Give the agent a clear objective, audience, and call to action.</p>
+            </div>
+          </div>
+          <label>
+            <span>Campaign name</span>
+            <input
+              name="name"
+              minLength={2}
+              maxLength={120}
+              placeholder="e.g. Builder judgment in practice"
+              required
+            />
+          </label>
+          <label>
+            <span>Business objective</span>
+            <textarea
+              name="objective"
+              minLength={10}
+              maxLength={1000}
+              placeholder="What should this campaign change or make clearer?"
+              rows={4}
+              required
+            />
+          </label>
+          <div className="form-grid">
+            <label>
+              <span>Priority</span>
+              <select name="priority" defaultValue="HIGH">
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+              </select>
+            </label>
+            <label>
+              <span>Starting status</span>
+              <select name="status" defaultValue="DRAFT">
+                <option value="DRAFT">Draft</option>
+                <option value="ACTIVE">Active</option>
+                <option value="PAUSED">Paused</option>
+              </select>
+            </label>
+            <label>
+              <span>Starts</span>
+              <input name="startsAt" type="datetime-local" required />
+            </label>
+            <label>
+              <span>Ends</span>
+              <input name="endsAt" type="datetime-local" required />
+            </label>
+          </div>
+          <label>
+            <span>Audience</span>
+            <input
+              name="audience"
+              placeholder="Students, builders, technical learners"
+              aria-describedby="campaign-audience-help"
+            />
+            <small id="campaign-audience-help">Separate audience groups with commas.</small>
+          </label>
+          <label>
+            <span>Call to action</span>
+            <input
+              name="callToAction"
+              minLength={2}
+              maxLength={300}
+              placeholder="What should the audience do next?"
+              required
+            />
+          </label>
+          <CampaignCadenceFields times={newPostingTimes} onChange={setNewPostingTimes} />
+          <button className="primary form-submit" type="submit" disabled={submitting}>
+            <Icon name="plus" /> {submitting ? 'Creating…' : 'Create campaign'}
+          </button>
+          {requestStatus && (
+            <p className="form-status" aria-live="polite">
+              {requestStatus}
+            </p>
+          )}
+        </form>
+
+        <section className="campaign-portfolio">
+          <div className="campaign-portfolio-heading">
+            <div>
+              <span className="eyebrow">Campaign portfolio</span>
+              <h2>
+                {filtered.length} of {items.length} campaign{items.length === 1 ? '' : 's'}
+              </h2>
+            </div>
+            <label className="search-control campaign-search">
+              <Icon name="search" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search campaigns"
+                aria-label="Search campaigns"
+              />
+            </label>
+          </div>
+
+          {statusFilter !== 'ALL' && (
+            <button
+              className="campaign-filter-clear"
+              type="button"
+              onClick={() => setStatusFilter('ALL')}
+            >
+              Showing {humanize(statusFilter.toLocaleLowerCase('en'))} campaigns · Clear filter
+            </button>
+          )}
+
+          {filtered.length > 0 ? (
+            <div className="campaign-card-grid">
+              {filtered.map((item) => (
+                <article className="campaign-card" key={String(item.id)}>
+                  <div className="card-topline">
+                    <span className="eyebrow">{String(item.priority ?? 'MEDIUM')} priority</span>
+                    <StatusBadge value={String(item.status ?? 'DRAFT')} />
+                  </div>
+                  <div className="campaign-card-copy">
+                    <h2>{String(item.name ?? 'Untitled campaign')}</h2>
+                    <p>{String(item.objective ?? 'No objective provided.')}</p>
+                  </div>
+                  {Array.isArray(item.audience) && item.audience.length > 0 && (
+                    <div className="chip-row">
+                      {item.audience.slice(0, 4).map((audience) => (
+                        <span key={String(audience)}>{String(audience)}</span>
+                      ))}
+                      {item.audience.length > 4 && <span>+{item.audience.length - 4}</span>}
+                    </div>
+                  )}
+                  <div className="campaign-cta">
+                    <Icon name="flag" />
+                    <span>
+                      <small>Call to action</small>
+                      <b>{String(item.callToAction ?? 'Not set')}</b>
+                    </span>
+                  </div>
+                  <div className="campaign-cadence-line">
+                    <span>
+                      <Icon name="pulse" /> {campaignPostsPerDay(item)} post
+                      {campaignPostsPerDay(item) === 1 ? '' : 's'} per day
+                    </span>
+                    <span>{campaignPostingTimes(item).join(' · ')}</span>
+                  </div>
+                  <footer>
+                    <span>
+                      <Icon name="calendar" /> {formatDate(item.startsAt)} –{' '}
+                      {formatDate(item.endsAt)}
+                    </span>
+                    <small>
+                      {campaignPlanCount(item)} linked daily plan
+                      {campaignPlanCount(item) === 1 ? '' : 's'}
+                    </small>
+                  </footer>
+                  <div className="campaign-card-actions" aria-label="Campaign actions">
+                    <button type="button" onClick={() => openCampaign(item, 'view')}>
+                      <Icon name="eye" /> View
+                    </button>
+                    <button type="button" onClick={() => openCampaign(item, 'edit')}>
+                      <Icon name="edit" /> Edit
+                    </button>
+                    <button
+                      className="danger"
+                      type="button"
+                      onClick={() => openCampaign(item, 'delete')}
+                    >
+                      <Icon name="trash" /> Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <Empty
+              icon="flag"
+              message={
+                items.length === 0
+                  ? 'Create the first campaign to give future content a clear objective and audience.'
+                  : 'No campaigns match the current search and status filter.'
+              }
+              action={items.length > 0 ? 'Clear the filters to see the full portfolio.' : undefined}
+            />
+          )}
+        </section>
+      </section>
+
+      {selected && (
+        <CampaignDetailModal
+          initialItem={selected}
+          mode={modalMode}
+          mutate={mutate}
+          reload={reload}
+          onModeChange={setModalMode}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </section>
+  );
+}
+
+function CampaignCadenceFields({
+  times,
+  onChange,
+}: {
+  times: string[];
+  onChange: (times: string[]) => void;
+}) {
+  return (
+    <fieldset className="campaign-cadence-fields">
+      <legend className="sr-only">Publishing cadence</legend>
+      <div className="campaign-cadence-heading">
+        <span className="campaign-cadence-icon">
+          <Icon name="calendar" />
+        </span>
+        <div>
+          <b>Publishing cadence</b>
+          <small>
+            Choose the daily volume, then set one unique time for every post in chronological order.
+          </small>
+        </div>
+      </div>
+      <label className="campaign-post-count">
+        <span>Posts per day</span>
+        <select
+          name="postsPerDay"
+          value={times.length}
+          onChange={(event) => onChange(campaignDefaultTimes(Number(event.target.value)))}
+        >
+          {Array.from({ length: 8 }, (_, index) => index + 1).map((count) => (
+            <option value={count} key={count}>
+              {count} post{count === 1 ? '' : 's'} per day
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="campaign-time-grid">
+        {times.map((time, index) => (
+          <label key={index}>
+            <span>Post {index + 1} time</span>
+            <input
+              name="postingTimes"
+              type="time"
+              value={time}
+              onChange={(event) =>
+                onChange(
+                  times.map((value, timeIndex) =>
+                    timeIndex === index ? event.target.value : value,
+                  ),
+                )
+              }
+              required
+            />
+          </label>
+        ))}
+      </div>
+      <p>
+        <Icon name="shield" /> Times use the configured marketing timezone. Quality gates still
+        apply; a weak slot is skipped instead of forcing a post. Changes apply to future daily
+        plans.
+      </p>
+    </fieldset>
+  );
+}
+
+function CampaignDetailModal({
+  initialItem,
+  mode,
+  mutate,
+  reload,
+  onModeChange,
+  onClose,
+}: {
+  initialItem: JsonRecord;
+  mode: 'view' | 'edit' | 'delete';
+  mutate: (path: string, init?: RequestInit) => Promise<unknown>;
+  reload: () => Promise<void>;
+  onModeChange: (mode: 'view' | 'edit' | 'delete') => void;
+  onClose: () => void;
+}) {
+  const [item, setItem] = useState(initialItem);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [editPostingTimes, setEditPostingTimes] = useState(() => campaignPostingTimes(initialItem));
+  const itemId = String(initialItem.id ?? '');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    void mutate(`/api/campaigns/${encodeURIComponent(itemId)}`)
+      .then((result) => {
+        if (active && isRecord(result)) setItem(result);
+      })
+      .catch((reason: unknown) => {
+        if (active)
+          setError(reason instanceof Error ? reason.message : 'Could not load campaign details.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [itemId, mutate]);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) onClose();
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [onClose, saving]);
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    const formData = new FormData(event.currentTarget);
+    const values = Object.fromEntries(formData);
+    try {
+      const result = await mutate(`/api/campaigns/${encodeURIComponent(itemId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...values,
+          audience: parseAudience(values.audience),
+          postsPerDay: Number(values.postsPerDay),
+          postingTimes: formData.getAll('postingTimes').map(String),
+        }),
+      });
+      if (isRecord(result)) {
+        setItem((current) => ({ ...current, ...result }));
+        setEditPostingTimes(campaignPostingTimes(result));
+      }
+      await reload();
+      onModeChange('view');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save campaign changes.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await mutate(`/api/campaigns/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
+      await reload();
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not delete the campaign.');
+      setSaving(false);
+    }
+  };
+
+  const dailyPlans = Array.isArray(item.dailyPlans) ? item.dailyPlans.filter(isRecord) : [];
+
+  return (
+    <div
+      className="detail-modal-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) onClose();
+      }}
+    >
+      <section
+        className="detail-modal campaign-detail-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="campaign-detail-title"
+      >
+        <header className="detail-modal-header campaign-detail-header">
+          <div>
+            <div className="card-topline">
+              <span className="eyebrow">
+                {mode === 'edit'
+                  ? 'Edit campaign'
+                  : mode === 'delete'
+                    ? 'Delete campaign'
+                    : 'Campaign details'}
+              </span>
+              <StatusBadge value={String(item.status ?? 'DRAFT')} />
+            </div>
+            <h2 id="campaign-detail-title">{String(item.name ?? 'Untitled campaign')}</h2>
+            <p>{String(item.objective ?? '')}</p>
+          </div>
+          <button className="modal-close" type="button" onClick={onClose} disabled={saving}>
+            <span aria-hidden="true">×</span>
+            <span className="sr-only">Close campaign details</span>
+          </button>
+        </header>
+
+        <div className="detail-modal-body campaign-detail-body">
+          {loading && <div className="detail-loading">Loading full campaign details…</div>}
+          {error && (
+            <div className="detail-error" role="alert">
+              {error}
+            </div>
+          )}
+
+          {mode === 'edit' ? (
+            <form className="campaign-edit-form" onSubmit={(event) => void save(event)}>
+              <label>
+                <span>Campaign name</span>
+                <input
+                  name="name"
+                  defaultValue={String(item.name ?? '')}
+                  minLength={2}
+                  maxLength={120}
+                  required
+                />
+              </label>
+              <label>
+                <span>Business objective</span>
+                <textarea
+                  name="objective"
+                  defaultValue={String(item.objective ?? '')}
+                  minLength={10}
+                  maxLength={1000}
+                  rows={5}
+                  required
+                />
+              </label>
+              <div className="form-grid">
+                <label>
+                  <span>Priority</span>
+                  <select name="priority" defaultValue={String(item.priority ?? 'HIGH')}>
+                    <option value="HIGH">High</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="LOW">Low</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Status</span>
+                  <select name="status" defaultValue={String(item.status ?? 'DRAFT')}>
+                    <option value="DRAFT">Draft</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="PAUSED">Paused</option>
+                    <option value="COMPLETED">Completed</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Starts</span>
+                  <input
+                    name="startsAt"
+                    type="datetime-local"
+                    defaultValue={formatDateTimeInput(item.startsAt)}
+                    required
+                  />
+                </label>
+                <label>
+                  <span>Ends</span>
+                  <input
+                    name="endsAt"
+                    type="datetime-local"
+                    defaultValue={formatDateTimeInput(item.endsAt)}
+                    required
+                  />
+                </label>
+              </div>
+              <label>
+                <span>Audience</span>
+                <input
+                  name="audience"
+                  defaultValue={Array.isArray(item.audience) ? item.audience.join(', ') : ''}
+                  placeholder="Students, builders, technical learners"
+                />
+                <small>Separate audience groups with commas.</small>
+              </label>
+              <label>
+                <span>Call to action</span>
+                <input
+                  name="callToAction"
+                  defaultValue={String(item.callToAction ?? '')}
+                  minLength={2}
+                  maxLength={300}
+                  required
+                />
+              </label>
+              <CampaignCadenceFields times={editPostingTimes} onChange={setEditPostingTimes} />
+              <div className="campaign-modal-actions">
+                <button type="button" onClick={() => onModeChange('view')} disabled={saving}>
+                  Cancel
+                </button>
+                <button className="primary" type="submit" disabled={saving}>
+                  {saving ? 'Saving…' : 'Save changes'}
+                </button>
+              </div>
+            </form>
+          ) : mode === 'delete' ? (
+            <section className="campaign-delete-confirm">
+              <span className="campaign-delete-icon">
+                <Icon name="alert" />
+              </span>
+              <div>
+                <span className="eyebrow">Confirm deletion</span>
+                <h3>Remove this campaign from the portfolio?</h3>
+                <p>
+                  The campaign will no longer appear here or guide future planning. Its audit
+                  history and {campaignPlanCount(item)} linked daily plan
+                  {campaignPlanCount(item) === 1 ? '' : 's'} will be preserved for traceability.
+                </p>
+              </div>
+              <div className="campaign-modal-actions">
+                <button type="button" onClick={() => onModeChange('view')} disabled={saving}>
+                  Keep campaign
+                </button>
+                <button
+                  className="danger"
+                  type="button"
+                  onClick={() => void remove()}
+                  disabled={saving}
+                >
+                  {saving ? 'Deleting…' : 'Delete campaign'}
+                </button>
+              </div>
+            </section>
+          ) : (
+            <>
+              <section className="campaign-detail-grid">
+                <article>
+                  <small>Priority</small>
+                  <strong>
+                    {humanize(String(item.priority ?? 'MEDIUM').toLocaleLowerCase('en'))}
+                  </strong>
+                </article>
+                <article>
+                  <small>Schedule</small>
+                  <strong>
+                    {formatDate(item.startsAt)} – {formatDate(item.endsAt)}
+                  </strong>
+                </article>
+                <article>
+                  <small>Linked plans</small>
+                  <strong>{campaignPlanCount(item)}</strong>
+                </article>
+                <article>
+                  <small>Last updated</small>
+                  <strong>{formatDateTime(item.updatedAt)}</strong>
+                </article>
+              </section>
+              <section className="detail-section campaign-brief-details">
+                <div>
+                  <span className="eyebrow">Call to action</span>
+                  <p>{String(item.callToAction ?? 'Not set')}</p>
+                </div>
+                <div>
+                  <span className="eyebrow">Audience</span>
+                  {Array.isArray(item.audience) && item.audience.length > 0 ? (
+                    <div className="chip-row">
+                      {item.audience.map((audience) => (
+                        <span key={String(audience)}>{String(audience)}</span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p>No audience groups defined.</p>
+                  )}
+                </div>
+              </section>
+              <section className="detail-section campaign-cadence-summary">
+                <div className="detail-section-heading">
+                  <div>
+                    <span className="eyebrow">Publishing cadence</span>
+                    <h3>
+                      {campaignPostsPerDay(item)} post
+                      {campaignPostsPerDay(item) === 1 ? '' : 's'} every day
+                    </h3>
+                  </div>
+                  <small>Configured marketing timezone</small>
+                </div>
+                <div className="campaign-time-sequence">
+                  {campaignPostingTimes(item).map((time, index) => (
+                    <span key={`${time}-${index}`}>
+                      <small>Post {index + 1}</small>
+                      <b>{formatCampaignTime(time)}</b>
+                    </span>
+                  ))}
+                </div>
+              </section>
+              {dailyPlans.length > 0 && (
+                <section className="detail-section campaign-plan-section">
+                  <div className="detail-section-heading">
+                    <span className="eyebrow">Recent linked daily plans</span>
+                    <small>Showing {dailyPlans.length}</small>
+                  </div>
+                  <div className="campaign-plan-list">
+                    {dailyPlans.map((plan) => (
+                      <article key={String(plan.id)}>
+                        <span>
+                          <Icon name="calendar" /> {formatDate(plan.planDate)}
+                        </span>
+                        <span>
+                          {campaignPlanSlotCount(plan)} content slot
+                          {campaignPlanSlotCount(plan) === 1 ? '' : 's'}
+                        </span>
+                        <StatusBadge value={String(plan.status ?? 'DRAFT')} />
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )}
+              <div className="campaign-modal-actions campaign-view-actions">
+                <button type="button" onClick={() => onModeChange('delete')}>
+                  <Icon name="trash" /> Delete
+                </button>
+                <button className="primary" type="button" onClick={() => onModeChange('edit')}>
+                  <Icon name="edit" /> Edit campaign
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -2364,6 +3510,9 @@ function Settings({
   const [approvalReason, setApprovalReason] = useState('Checking production policy…');
   const [pillars, setPillars] = useState<ContentPillarDefinition[]>(defaultPillars);
   const [sources, setSources] = useState<ResearchSource[]>(defaultResearchSources);
+  const [channels, setChannels] = useState<ContentChannelSettings>(defaultContentChannels);
+  const [channelStatus, setChannelStatus] = useState<Record<string, ChannelConnection>>({});
+  const [helpChannel, setHelpChannel] = useState<ChannelPlatform | null>(null);
   const [publishing, setPublishing] = useState<PublishingPreferences>(defaultPublishing);
   const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({});
   const [newPillar, setNewPillar] = useState({ label: '', description: '' });
@@ -2374,12 +3523,14 @@ function Settings({
   const baselineThresholds = normalizeThresholds(settings.quality_thresholds);
   const baselinePillars = normalizePillars(settings.content_pillars);
   const baselineSources = normalizeSources(settings.research_sources);
+  const baselineChannels = normalizeContentChannels(settings.content_channels);
   const baselinePublishing = normalizePublishing(settings.publishing_preferences);
   const dirtyBySection: Record<string, boolean> = {
     workflow: dailyTarget !== baselineDailyTarget,
     quality: !sameSetting(thresholds, baselineThresholds),
     pillars: !sameSetting(pillars, baselinePillars),
     research: !sameSetting(sources, baselineSources),
+    channels: !sameSetting(channels, baselineChannels),
     publishing: !sameSetting(publishing, baselinePublishing),
     codex: false,
   };
@@ -2391,6 +3542,7 @@ function Settings({
     setApprovalRequired(settings.approval_mode !== 'HYBRID');
     setPillars(normalizePillars(settings.content_pillars));
     setSources(normalizeSources(settings.research_sources));
+    setChannels(normalizeContentChannels(settings.content_channels));
     setPublishing(normalizePublishing(settings.publishing_preferences));
   }, [data]);
 
@@ -2400,6 +3552,33 @@ function Settings({
       if (!active || !isRecord(result)) return;
       setCanDisableApproval(Boolean(result.canDisableManualApproval));
       setApprovalReason(String(result.reason ?? 'Manual approval policy is active.'));
+    });
+    return () => {
+      active = false;
+    };
+  }, [mutate]);
+
+  useEffect(() => {
+    let active = true;
+    void mutate('/api/settings/channels/status').then((result) => {
+      if (!active || !Array.isArray(result)) return;
+      setChannelStatus(
+        Object.fromEntries(
+          result.flatMap((item): Array<[string, ChannelConnection]> => {
+            if (!isRecord(item) || typeof item.platform !== 'string') return [];
+            return [
+              [
+                item.platform,
+                {
+                  reachable: item.reachable !== false,
+                  connected: item.connected === true,
+                  integrationCount: Number(item.integrationCount ?? 0),
+                },
+              ],
+            ];
+          }),
+        ),
+      );
     });
     return () => {
       active = false;
@@ -2489,7 +3668,19 @@ function Settings({
     setNewSource({ name: '', url: '', category: '', primary: true });
   };
 
-  const configuredCount = Math.min(6, items.filter((item) => item.value !== null).length);
+  const toggleChannel = (group: keyof ContentChannelSettings, platform: ChannelPlatform) => {
+    setChannels((current) => {
+      const selected = current[group].includes(platform);
+      return {
+        ...current,
+        [group]: selected
+          ? current[group].filter((item) => item !== platform)
+          : [...current[group], platform],
+      };
+    });
+  };
+
+  const configuredCount = Math.min(7, items.filter((item) => item.value !== null).length);
 
   return (
     <section className="settings-shell">
@@ -2515,8 +3706,12 @@ function Settings({
               <Icon name="grid" /> {pillars.filter((pillar) => pillar.enabled).length} active
               pillars
             </span>
+            <span>
+              <Icon name="globe" /> {new Set([...channels.standard, ...channels.video]).size}{' '}
+              channels
+            </span>
           </div>
-          <div className="setup-meter" aria-label={`${configuredCount} of 6 settings configured`}>
+          <div className="setup-meter" aria-label={`${configuredCount} of 7 settings configured`}>
             <div>
               <span>
                 {unsavedCount
@@ -2525,18 +3720,18 @@ function Settings({
               </span>
               <strong>
                 {configuredCount}
-                <small>/6</small>
+                <small>/7</small>
               </strong>
             </div>
             <div className="meter-track">
-              <span style={{ width: `${(configuredCount / 6) * 100}%` }} />
+              <span style={{ width: `${(configuredCount / 7) * 100}%` }} />
             </div>
             <small className={unsavedCount ? 'unsaved-summary' : ''}>
               {unsavedCount
                 ? 'Review and save your changes below'
-                : configuredCount === 6
+                : configuredCount === 7
                   ? 'All settings configured'
-                  : `${6 - configuredCount} optional settings left`}
+                  : `${7 - configuredCount} optional settings left`}
             </small>
           </div>
         </div>
@@ -2919,6 +4114,102 @@ function Settings({
         </SettingsCard>
 
         <SettingsCard
+          id="channels"
+          icon="globe"
+          eyebrow="Content destinations"
+          title="Social channels"
+          description="Choose where standard and video posts are created. Changes apply to new content only."
+        >
+          <div className="channel-settings-list">
+            <div className="channel-settings-head" aria-hidden="true">
+              <span>Channel</span>
+              <span>Standard posts</span>
+              <span>Video posts</span>
+            </div>
+            {channelOptions.map((channel) => {
+              const standardSelected = channels.standard.includes(channel.id);
+              const videoSelected = channels.video.includes(channel.id);
+              const connection = channelStatus[channel.id];
+              return (
+                <div
+                  className={`channel-setting-row ${standardSelected || videoSelected ? 'active' : ''}`}
+                  key={channel.id}
+                >
+                  <span className="channel-mark" aria-hidden="true">
+                    {channel.short}
+                  </span>
+                  <span className="channel-setting-copy">
+                    <b>{channel.label}</b>
+                    <span className="channel-connection-line">
+                      <small
+                        className={
+                          connection?.connected
+                            ? 'connected'
+                            : connection && !connection.reachable
+                              ? ''
+                              : 'not-connected'
+                        }
+                      >
+                        {connection
+                          ? !connection.reachable
+                            ? 'Postiz connection unavailable'
+                            : connection.connected
+                              ? `${connection.integrationCount} Postiz account${connection.integrationCount === 1 ? '' : 's'} connected`
+                              : 'No Postiz account connected'
+                          : 'Checking Postiz connection…'}
+                      </small>
+                      <button
+                        type="button"
+                        className="channel-help-button"
+                        aria-label={`How to connect ${channel.label}`}
+                        title={`How to connect ${channel.label}`}
+                        onClick={() => setHelpChannel(channel.id)}
+                      >
+                        <Icon name="question" />
+                      </button>
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className={`channel-scope-toggle ${standardSelected ? 'selected' : ''}`}
+                    aria-pressed={standardSelected}
+                    disabled={!channel.standard}
+                    title={channel.standard ? undefined : 'This channel requires video content'}
+                    onClick={() => toggleChannel('standard', channel.id)}
+                  >
+                    <span className="switch" aria-hidden="true">
+                      <i />
+                    </span>
+                    <small>
+                      {channel.standard ? (standardSelected ? 'On' : 'Off') : 'Video only'}
+                    </small>
+                  </button>
+                  <button
+                    type="button"
+                    className={`channel-scope-toggle ${videoSelected ? 'selected' : ''}`}
+                    aria-pressed={videoSelected}
+                    onClick={() => toggleChannel('video', channel.id)}
+                  >
+                    <span className="switch" aria-hidden="true">
+                      <i />
+                    </span>
+                    <small>{videoSelected ? 'On' : 'Off'}</small>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <CardFooter
+            note="Channel selection creates variants; Postiz connections control delivery after approval."
+            state={saveStates.content_channels}
+            dirty={dirtyBySection.channels}
+            onReset={() => setChannels(baselineChannels)}
+            disabled={channels.standard.length === 0 || channels.video.length === 0}
+            onSave={() => void save('content_channels', channels)}
+          />
+        </SettingsCard>
+
+        <SettingsCard
           id="publishing"
           icon="calendar"
           eyebrow="Planning defaults"
@@ -3007,7 +4298,172 @@ function Settings({
 
         <CodexSettings mutate={mutate} />
       </div>
+      {helpChannel && (
+        <ChannelConnectionHelpModal
+          channel={helpChannel}
+          connection={channelStatus[helpChannel]}
+          onClose={() => setHelpChannel(null)}
+        />
+      )}
     </section>
+  );
+}
+
+function ChannelConnectionHelpModal({
+  channel,
+  connection,
+  onClose,
+}: {
+  channel: ChannelPlatform;
+  connection?: ChannelConnection;
+  onClose: () => void;
+}) {
+  const guide = channelConnectionGuides[channel];
+  const titleId = `channel-connection-title-${channel.toLowerCase()}`;
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      className="detail-modal-backdrop channel-help-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="detail-modal channel-help-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <header className="detail-modal-header channel-help-header">
+          <div className="channel-help-heading">
+            <span className="channel-mark" aria-hidden="true">
+              {guide.short}
+            </span>
+            <div>
+              <span className="eyebrow">Connection guide</span>
+              <h2 id={titleId}>Connect {guide.label}</h2>
+              <p>{guide.summary}</p>
+            </div>
+          </div>
+          <button className="modal-close" type="button" onClick={onClose} autoFocus>
+            <span aria-hidden="true">×</span>
+            <span className="sr-only">Close {guide.label} connection guide</span>
+          </button>
+        </header>
+
+        <div className="detail-modal-body channel-help-body">
+          <div
+            className={`channel-help-status ${connection?.connected ? 'connected' : connection && !connection.reachable ? 'unavailable' : ''}`}
+          >
+            <span aria-hidden="true">
+              <Icon name={connection?.connected ? 'check' : 'pulse'} />
+            </span>
+            <span>
+              <b>
+                {connection?.connected
+                  ? `${guide.label} is connected`
+                  : connection && !connection.reachable
+                    ? 'Postiz is currently unavailable'
+                    : `${guide.label} is not connected yet`}
+              </b>
+              <small>
+                {connection?.connected
+                  ? `${connection.integrationCount} enabled account${connection.integrationCount === 1 ? '' : 's'} detected in Postiz.`
+                  : 'Follow the steps below, then return here and refresh Settings.'}
+              </small>
+            </span>
+          </div>
+
+          <ol className="channel-help-steps">
+            <li>
+              <span>1</span>
+              <div>
+                <b>Check the account requirement</b>
+                <p>{guide.requirement}</p>
+              </div>
+            </li>
+            <li>
+              <span>2</span>
+              <div>
+                <b>Open Postiz</b>
+                <p>
+                  Sign in to the 1122 Postiz workspace. Open Integrations or Add Channel and select{' '}
+                  {guide.label}.
+                </p>
+                <a
+                  className="channel-postiz-link"
+                  href={POSTIZ_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open Postiz <span aria-hidden="true">↗</span>
+                </a>
+              </div>
+            </li>
+            <li>
+              <span>3</span>
+              <div>
+                <b>Authorize the provider</b>
+                <p>{guide.authorization}</p>
+              </div>
+            </li>
+            <li>
+              <span>4</span>
+              <div>
+                <b>Confirm the destination</b>
+                <p>{guide.destination}</p>
+              </div>
+            </li>
+            <li>
+              <span>5</span>
+              <div>
+                <b>Verify it in 1122</b>
+                <p>
+                  Return to this Settings page and refresh it. The channel should show a connected
+                  account. Enable it for standard or video posts, then save the section.
+                </p>
+              </div>
+            </li>
+          </ol>
+
+          <aside className="channel-help-note">
+            <Icon name="shield" />
+            <span>
+              <b>Keep credentials in Postiz</b>
+              <small>
+                Enter provider passwords, OAuth approvals, and social tokens only in Postiz or the
+                provider’s authorization screen—never in 1122 Settings.
+              </small>
+            </span>
+          </aside>
+
+          <aside className="channel-help-note secondary">
+            <Icon name="key" />
+            <span>
+              <b>If more than one {guide.label} account is connected</b>
+              <small>
+                Set POSTIZ_{channel}_INTEGRATION_ID in the untracked deployment environment to the
+                intended Postiz integration ID, then recreate the API and orchestrator services.
+              </small>
+            </span>
+          </aside>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -3165,7 +4621,10 @@ type IconName =
   | 'send'
   | 'alert'
   | 'plus'
-  | 'search';
+  | 'search'
+  | 'eye'
+  | 'edit'
+  | 'trash';
 type ThresholdKey = 'trend' | 'clip' | 'humanVoice' | 'originality' | 'editorial';
 type QualityThresholds = Record<ThresholdKey, number>;
 type ContentPillarDefinition = {
@@ -3182,6 +4641,25 @@ type ResearchSource = {
   primary: boolean;
   enabled: boolean;
 };
+type ChannelPlatform =
+  'INSTAGRAM' | 'FACEBOOK' | 'LINKEDIN' | 'YOUTUBE' | 'X' | 'TIKTOK' | 'THREADS';
+type ContentChannelSettings = {
+  standard: ChannelPlatform[];
+  video: ChannelPlatform[];
+};
+type ChannelConnection = {
+  reachable: boolean;
+  connected: boolean;
+  integrationCount: number;
+};
+type ChannelConnectionGuide = {
+  label: string;
+  short: string;
+  summary: string;
+  requirement: string;
+  authorization: string;
+  destination: string;
+};
 type PublishingPreferences = {
   timezone: string;
   rhythm: 'STEADY' | 'FOCUSED' | 'FLEXIBLE';
@@ -3194,6 +4672,7 @@ const settingsSections: Array<{ id: string; label: string; icon: IconName }> = [
   { id: 'quality', label: 'Quality gates', icon: 'spark' },
   { id: 'pillars', label: 'Content pillars', icon: 'grid' },
   { id: 'research', label: 'Research', icon: 'radar' },
+  { id: 'channels', label: 'Social channels', icon: 'globe' },
   { id: 'publishing', label: 'Publishing', icon: 'calendar' },
   { id: 'codex', label: 'Codex runtime', icon: 'pulse' },
 ];
@@ -3353,6 +4832,103 @@ const defaultResearchSources: ResearchSource[] = [
     enabled: true,
   },
 ];
+const channelOptions: Array<{
+  id: ChannelPlatform;
+  label: string;
+  short: string;
+  standard: boolean;
+}> = [
+  { id: 'INSTAGRAM', label: 'Instagram', short: 'IG', standard: true },
+  { id: 'FACEBOOK', label: 'Facebook', short: 'FB', standard: true },
+  { id: 'LINKEDIN', label: 'LinkedIn', short: 'LI', standard: true },
+  { id: 'YOUTUBE', label: 'YouTube', short: 'YT', standard: false },
+  { id: 'X', label: 'X', short: 'X', standard: true },
+  { id: 'TIKTOK', label: 'TikTok', short: 'TT', standard: false },
+  { id: 'THREADS', label: 'Threads', short: 'TH', standard: true },
+];
+const channelConnectionGuides: Record<ChannelPlatform, ChannelConnectionGuide> = {
+  INSTAGRAM: {
+    label: 'Instagram',
+    short: 'IG',
+    summary: 'Connect the professional Instagram account that should receive 1122 posts.',
+    requirement:
+      'Use an Instagram professional account. Confirm that you can administer the linked Meta assets required by your selected Postiz connection method.',
+    authorization:
+      'Continue through the Meta authorization screen, sign in with the account that administers the Instagram profile, and approve the requested publishing permissions.',
+    destination:
+      'Select the correct Instagram profile in Postiz and confirm that the integration is enabled.',
+  },
+  FACEBOOK: {
+    label: 'Facebook',
+    short: 'FB',
+    summary: 'Connect the Facebook Page where 1122 content should be published.',
+    requirement:
+      'Use a Facebook account with sufficient access to manage and publish to the intended Page.',
+    authorization:
+      'Continue through Meta authorization, choose the account with Page access, and approve the permissions Postiz needs to publish.',
+    destination:
+      'Choose the intended Facebook Page—not a personal profile—and confirm that the Page integration is enabled in Postiz.',
+  },
+  LINKEDIN: {
+    label: 'LinkedIn',
+    short: 'LI',
+    summary: 'Connect the LinkedIn profile or organization Page used by 1122.',
+    requirement:
+      'For an organization Page, sign in with a LinkedIn member who has the required Page administrator role.',
+    authorization:
+      'Authorize Postiz through LinkedIn and approve publishing access for the selected member or organization destination.',
+    destination:
+      'Confirm whether the connection is the 1122 member profile or organization Page and keep only the intended integration enabled.',
+  },
+  YOUTUBE: {
+    label: 'YouTube',
+    short: 'YT',
+    summary: 'Connect the YouTube channel that should receive approved 1122 videos.',
+    requirement:
+      'Use the Google account that owns or manages the intended YouTube channel and confirm that the channel can upload videos.',
+    authorization:
+      'Authorize Postiz through Google and grant access to upload and manage videos for the selected YouTube channel.',
+    destination:
+      'Select the correct YouTube channel, especially when the Google account manages multiple Brand Accounts.',
+  },
+  X: {
+    label: 'X',
+    short: 'X',
+    summary: 'Connect the X account that should publish 1122 posts.',
+    requirement:
+      'Sign in to the intended X account in the provider window before starting authorization.',
+    authorization:
+      'Authorize the Postiz application to read account information and publish posts for the selected X account.',
+    destination:
+      'Verify the account handle shown in Postiz and confirm that the integration is enabled.',
+  },
+  TIKTOK: {
+    label: 'TikTok',
+    short: 'TT',
+    summary: 'Connect the TikTok account that should receive approved short-form videos.',
+    requirement:
+      'Use the intended TikTok account and confirm that it is eligible for the publishing permissions offered during connection.',
+    authorization:
+      'Authorize Postiz through TikTok and approve the requested profile, video upload, and publishing permissions.',
+    destination:
+      'Confirm the TikTok username in Postiz and review the account’s default privacy and interaction settings before publishing.',
+  },
+  THREADS: {
+    label: 'Threads',
+    short: 'TH',
+    summary: 'Connect the Threads profile that should publish 1122 posts.',
+    requirement:
+      'Use the Meta account associated with the intended Threads profile and make sure you can administer that profile.',
+    authorization:
+      'Continue through Meta authorization and approve the profile and publishing permissions requested by Postiz.',
+    destination:
+      'Select the correct Threads profile in Postiz and confirm that the integration is enabled.',
+  },
+};
+const defaultContentChannels: ContentChannelSettings = {
+  standard: ['INSTAGRAM', 'LINKEDIN', 'X'],
+  video: ['INSTAGRAM', 'LINKEDIN', 'YOUTUBE', 'TIKTOK'],
+};
 const weekdays = [
   { id: 'MONDAY', short: 'Mon' },
   { id: 'TUESDAY', short: 'Tue' },
@@ -3450,6 +5026,37 @@ function normalizeSources(value: unknown): ResearchSource[] {
       },
     ];
   });
+}
+
+function normalizeContentChannels(value: unknown): ContentChannelSettings {
+  if (!isRecord(value)) {
+    return {
+      standard: [...defaultContentChannels.standard],
+      video: [...defaultContentChannels.video],
+    };
+  }
+  const standardAllowed = new Set(
+    channelOptions.filter((channel) => channel.standard).map((channel) => channel.id),
+  );
+  const videoAllowed = new Set(channelOptions.map((channel) => channel.id));
+  const normalizeGroup = (
+    group: unknown,
+    allowed: Set<ChannelPlatform>,
+    fallback: ChannelPlatform[],
+  ): ChannelPlatform[] => {
+    if (!Array.isArray(group)) return [...fallback];
+    const result = group.filter(
+      (platform, index): platform is ChannelPlatform =>
+        typeof platform === 'string' &&
+        allowed.has(platform as ChannelPlatform) &&
+        group.indexOf(platform) === index,
+    );
+    return result.length ? result : [...fallback];
+  };
+  return {
+    standard: normalizeGroup(value.standard, standardAllowed, defaultContentChannels.standard),
+    video: normalizeGroup(value.video, videoAllowed, defaultContentChannels.video),
+  };
 }
 
 function settingIdentifier(value: string, fallback: string): string {
@@ -3718,6 +5325,24 @@ function Icon({ name }: { name: IconName }) {
         <path d="m20 20-4-4" />
       </>
     ),
+    eye: (
+      <>
+        <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" />
+        <circle cx="12" cy="12" r="2.5" />
+      </>
+    ),
+    edit: (
+      <>
+        <path d="M4 20h4l11-11-4-4L4 16v4Z" />
+        <path d="m13.5 6.5 4 4" />
+      </>
+    ),
+    trash: (
+      <>
+        <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14" />
+        <path d="M10 11v6M14 11v6" />
+      </>
+    ),
   };
   return (
     <svg
@@ -3763,8 +5388,17 @@ function VideoLibrary({
       {items.map((item) => (
         <article className="video-card" key={String(item.id)}>
           <div className="video-preview">
-            <Icon name="camera" />
-            <span>{formatDuration(Number(item.durationMs ?? 0))}</span>
+            <video
+              src={`${API_URL}/api/videos/${encodeURIComponent(String(item.id))}/media`}
+              controls
+              preload="none"
+              crossOrigin="use-credentials"
+              playsInline
+              aria-label={`${String(item.originalFilename ?? 'Source footage')} video`}
+            >
+              Your browser cannot play this video format.
+            </video>
+            <span className="video-duration">{formatDuration(Number(item.durationMs ?? 0))}</span>
           </div>
           <div className="card-topline">
             <span className="eyebrow">Source footage</span>
@@ -3890,6 +5524,106 @@ function formatDateTime(value: unknown): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
+}
+
+function formatShortDate(value: unknown): string {
+  if (!value) return '—';
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(date);
+}
+
+function formatCompactNumber(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  return new Intl.NumberFormat('en', {
+    notation: Math.abs(value) >= 1_000 ? 'compact' : 'standard',
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
+function formatDecimal(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  return new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(value);
+}
+
+function nullableNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function insightActionTitle(item: JsonRecord): string {
+  const evidence = isRecord(item.evidence) ? item.evidence : {};
+  const key = humanize(String(evidence.key ?? item.type ?? 'Pattern'));
+  const dimension = humanize(String(evidence.dimension ?? item.type ?? 'performance'));
+  const lift = Number(evidence.liftPercent ?? 0);
+  return `${key} ${dimension.toLocaleLowerCase('en')} is ${Math.abs(lift)}% ${lift >= 0 ? 'above' : 'below'} baseline`;
+}
+
+function formatDateTimeInput(value: unknown): string {
+  if (!value) return '';
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return '';
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
+function parseAudience(value: unknown): string[] {
+  return String(value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function campaignDefaultTimes(count: number): string[] {
+  const normalized = Math.max(1, Math.min(8, Math.round(count)));
+  const defaults: Record<number, string[]> = {
+    1: ['10:00'],
+    2: ['09:00', '17:00'],
+    3: ['09:00', '13:00', '18:00'],
+    4: ['08:30', '12:00', '15:30', '19:00'],
+    5: ['08:00', '11:00', '14:00', '17:00', '20:00'],
+    6: ['08:00', '10:30', '13:00', '15:30', '18:00', '20:30'],
+    7: ['07:30', '10:00', '12:30', '15:00', '17:30', '20:00', '22:00'],
+    8: ['07:00', '09:15', '11:30', '13:45', '16:00', '18:15', '20:30', '22:30'],
+  };
+  return [...defaults[normalized]!];
+}
+
+function campaignPostsPerDay(item: JsonRecord): number {
+  const value = Number(item.postsPerDay ?? 3);
+  return Number.isInteger(value) && value >= 1 && value <= 8 ? value : 3;
+}
+
+function campaignPostingTimes(item: JsonRecord): string[] {
+  const count = campaignPostsPerDay(item);
+  if (
+    Array.isArray(item.postingTimes) &&
+    item.postingTimes.length === count &&
+    item.postingTimes.every(
+      (time) => typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(time),
+    )
+  ) {
+    return item.postingTimes.map(String);
+  }
+  return campaignDefaultTimes(count);
+}
+
+function formatCampaignTime(value: string): string {
+  const [hour, minute] = value.split(':').map(Number);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return value;
+  return new Intl.DateTimeFormat('en', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(2026, 0, 1, hour, minute)));
+}
+
+function campaignPlanCount(item: JsonRecord): number {
+  return isRecord(item._count) ? Number(item._count.dailyPlans ?? 0) : 0;
+}
+
+function campaignPlanSlotCount(item: JsonRecord): number {
+  return isRecord(item._count) ? Number(item._count.slots ?? 0) : 0;
 }
 
 function durationBetween(start: unknown, end: unknown): string {

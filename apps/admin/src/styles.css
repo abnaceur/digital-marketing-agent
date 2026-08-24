@@ -4752,8 +4752,18 @@ textarea:focus-visible {
 
 .live-generate-button,
 .live-publish-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   justify-content: center;
   min-height: 44px;
+}
+
+.live-generate-button svg,
+.live-publish-button svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
 }
 
 .live-safety-note,

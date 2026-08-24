@@ -26,7 +26,7 @@ await prisma.setting.upsert({
 await prisma.setting.upsert({
   where: { key: 'daily_content_target' },
   update: {},
-  create: { key: 'daily_content_target', value: 3 },
+  create: { key: 'daily_content_target', value: 1 },
 });
 await prisma.setting.upsert({
   where: { key: 'content_channels' },

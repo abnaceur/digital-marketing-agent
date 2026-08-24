@@ -15,7 +15,7 @@ export class DailyPlanService {
   constructor(
     private readonly repository: DailyPlanRepository,
     private readonly minimumScore = 65,
-    private readonly target = 3,
+    private readonly target = configuredDailyTarget(),
     private readonly timezone = process.env.MARKETING_TIMEZONE ?? 'Asia/Dubai',
   ) {}
 
@@ -33,6 +33,11 @@ export class DailyPlanService {
     const stored = await this.repository.createIfAbsent(draft);
     return { ...stored, draft };
   }
+}
+
+function configuredDailyTarget(): number {
+  const value = Number(process.env.MARKETING_DAILY_CONTENT_TARGET ?? 1);
+  return Number.isInteger(value) ? Math.max(1, Math.min(8, value)) : 1;
 }
 
 export function buildDailyPlan(

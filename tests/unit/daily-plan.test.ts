@@ -9,6 +9,7 @@ import type {
   DailyPlanRepository,
   PlanningCandidate,
 } from '../../packages/strategy/src/types.js';
+import { featuredCampaignForDate } from '../../packages/strategy/src/repository.js';
 
 function candidate(overrides: Partial<PlanningCandidate>): PlanningCandidate {
   return {
@@ -25,6 +26,21 @@ function candidate(overrides: Partial<PlanningCandidate>): PlanningCandidate {
 }
 
 describe('daily planning', () => {
+  it('rotates five primary campaign days with two supporting campaign days', () => {
+    const campaigns = [
+      { id: 'primary', priority: 'HIGH' },
+      { id: 'supporting', priority: 'MEDIUM' },
+    ];
+    expect(featuredCampaignForDate(campaigns, new Date('2026-08-24T12:00:00Z'))?.id).toBe(
+      'primary',
+    );
+    expect(featuredCampaignForDate(campaigns, new Date('2026-08-26T12:00:00Z'))?.id).toBe(
+      'supporting',
+    );
+    expect(featuredCampaignForDate(campaigns, new Date('2026-08-30T12:00:00Z'))?.id).toBe(
+      'supporting',
+    );
+  });
   it('prioritizes external research, authentic media, and a builder/campaign slot', () => {
     const draft = buildDailyPlan(new Date('2026-08-14T12:00:00Z'), [
       candidate({
@@ -118,7 +134,7 @@ describe('daily planning', () => {
     };
     const result = await new DailyPlanService(repository).run(new Date('2026-08-14T10:00:00Z'));
     expect(result).toMatchObject({ id: 'plan-1', created: true });
-    expect(draft?.slots).toHaveLength(3);
+    expect(draft?.slots).toHaveLength(1);
   });
 
   it('uses the active campaign cadence and keeps campaign work in smaller plans', async () => {

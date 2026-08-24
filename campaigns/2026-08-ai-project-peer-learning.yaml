@@ -1,6 +1,7 @@
-name: 1122 AI Education: Projects and Peer Learning
+name: '1122 AI Education: Projects and Peer Learning'
 objective: Explain how 1122 approaches AI education through projects, judgment, verification, iteration, and peer learning.
 priority: HIGH
+cadenceRole: PRIMARY_5_DAYS_PER_WEEK
 start: 2026-08-24T12:00:00+04:00
 end: 2026-08-31T11:59:59+04:00
 timezone: Asia/Dubai
@@ -11,11 +12,9 @@ audience:
   - educators
   - technically curious learners
 cta: Follow 1122 for concrete project and peer-learning practices.
-postsPerDay: 3
+postsPerDay: 1
 postingTimes:
-  - '12:00'
   - '16:00'
-  - '20:00'
 status: DRAFT
 approvalStatus: MANUAL_REVIEW_REQUIRED
 publishingStatus: POSTIZ_CONFIGURATION_REQUIRED
@@ -32,10 +31,35 @@ visualSystem:
   officialLogo: brand/logos/primary.png
   officialLogoSha256: 82f1cbfa03051847e0a21f4c628df41ce6e02676a06dd58849df4e9bfaaf7186
 contentArc:
-  - [1, 'AI can draft it, but can it hold up?', 'Projects reveal what you understand', 'A peer can spot what you missed']
-  - [2, 'A prompt is only the beginning', 'Check generated work yourself', 'Review a peer with evidence']
-  - [3, 'Start with a problem worth solving', 'Write a test that could fail', 'Compare two approaches']
+  - [
+      1,
+      'AI can draft it, but can it hold up?',
+      'Projects reveal what you understand',
+      'A peer can spot what you missed',
+    ]
+  - [
+      2,
+      'A prompt is only the beginning',
+      'Check generated work yourself',
+      'Review a peer with evidence',
+    ]
+  - [
+      3,
+      'Start with a problem worth solving',
+      'Write a test that could fail',
+      'Compare two approaches',
+    ]
   - [4, 'Write down the question first', 'Investigate the failure', 'Explain the choice you made']
-  - [5, 'Stay responsible for AI-assisted work', 'Revise when the evidence changes', 'Critique the work without taking it over']
+  - [
+      5,
+      'Stay responsible for AI-assisted work',
+      'Revise when the evidence changes',
+      'Critique the work without taking it over',
+    ]
   - [6, 'Show peers unfinished work', 'Say what you are unsure about', 'Turn feedback into a test']
-  - [7, 'What the project actually taught you', 'Use judgment after generation', 'Explain why the result works']
+  - [
+      7,
+      'What the project actually taught you',
+      'Use judgment after generation',
+      'Explain why the result works',
+    ]

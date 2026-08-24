@@ -48,6 +48,7 @@ export class PrismaDailyPlanRepository implements DailyPlanRepository {
         loadInternalContentSeeds(),
       ]);
     const candidates: PlanningCandidate[] = [];
+    const featuredCampaignId = featuredCampaignForDate(campaigns, planDate)?.id;
     for (const trend of trends) {
       const sourceReference = `trend:${trend.id}`;
       if (usedReferences.has(sourceReference)) continue;
@@ -126,7 +127,7 @@ export class PrismaDailyPlanRepository implements DailyPlanRepository {
         coreIdea: `${campaign.name}: ${campaign.objective}. ${campaign.callToAction}`,
         pillar: '1122',
         objective: campaign.objective,
-        score: campaign.priority.toLowerCase() === 'high' ? 85 : 72,
+        score: campaign.id === featuredCampaignId ? 90 : campaignPriorityScore(campaign.priority),
         authenticMedia: false,
         campaignId: campaign.id,
         campaignPostsPerDay: campaign.postsPerDay,
@@ -231,6 +232,30 @@ export class PrismaDailyPlanRepository implements DailyPlanRepository {
     });
     return { id: result.plan.id, created: !existing, contentIds: result.contentIds };
   }
+}
+
+export function featuredCampaignForDate<T extends { id: string; priority: string }>(
+  campaigns: T[],
+  planDate: Date,
+): T | undefined {
+  const ranked = [...campaigns].sort(
+    (left, right) =>
+      campaignPriorityScore(right.priority) - campaignPriorityScore(left.priority) ||
+      left.id.localeCompare(right.id),
+  );
+  if (ranked.length < 2) return ranked[0];
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    timeZone: process.env.MARKETING_TIMEZONE ?? 'Asia/Dubai',
+    weekday: 'short',
+  }).format(planDate);
+  const supportingDay = weekday === 'Wed' || weekday === 'Sun';
+  return supportingDay ? ranked[1] : ranked[0];
+}
+
+function campaignPriorityScore(priority: string): number {
+  if (priority === 'HIGH') return 85;
+  if (priority === 'MEDIUM') return 72;
+  return 65;
 }
 
 function configuredPillars(value: unknown): Set<ContentPillar> {

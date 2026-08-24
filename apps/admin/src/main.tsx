@@ -662,7 +662,7 @@ function Dashboard({ data, navigate }: { data: unknown; navigate: (page: PageNam
   const cards = [
     {
       label: "Today's target",
-      value: dashboard.target ?? 3,
+      value: dashboard.target ?? 1,
       icon: 'calendar' as IconName,
       tone: 'blue',
     },
@@ -705,7 +705,7 @@ function Dashboard({ data, navigate }: { data: unknown; navigate: (page: PageNam
     },
   ];
   const completed = Number(dashboard.published ?? 0) + Number(dashboard.submitted ?? 0);
-  const target = Number(dashboard.target ?? 3);
+  const target = Number(dashboard.target ?? 1);
   return (
     <div className="dashboard-layout">
       <section className="metric-grid">
@@ -4089,7 +4089,7 @@ function Settings({
 }) {
   const items = Array.isArray(data) ? (data as JsonRecord[]) : [];
   const settings = Object.fromEntries(items.map((item) => [String(item.key), item.value]));
-  const [dailyTarget, setDailyTarget] = useState(3);
+  const [dailyTarget, setDailyTarget] = useState(1);
   const [thresholds, setThresholds] = useState<QualityThresholds>(defaultThresholds);
   const [approvalRequired, setApprovalRequired] = useState(true);
   const [canDisableApproval, setCanDisableApproval] = useState(false);
@@ -5608,7 +5608,7 @@ const defaultPublishing: PublishingPreferences = {
 
 function normalizedDailyTarget(value: unknown): number {
   const target = Number(value);
-  return Number.isFinite(target) ? Math.min(8, Math.max(1, target)) : 3;
+  return Number.isFinite(target) ? Math.min(8, Math.max(1, target)) : 1;
 }
 
 function sameSetting(left: unknown, right: unknown): boolean {

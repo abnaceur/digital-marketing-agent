@@ -1,0 +1,40 @@
+name: 1122 Launching Soon: Sahara and Common Core
+objective: Prepare prospective builders for verified Sahara and Common Core enrollment information without inventing dates, eligibility, outcomes, or application links.
+priority: HIGH
+start: 2026-08-24T10:00:00+04:00
+end: 2026-08-31T09:59:59+04:00
+timezone: Asia/Dubai
+audience:
+  - aspiring builders
+  - university students
+  - technically curious learners
+  - career switchers
+cta: Follow 1122 for verified Sahara and Common Core enrollment details.
+postsPerDay: 3
+postingTimes:
+  - '10:00'
+  - '14:00'
+  - '18:00'
+status: DRAFT
+approvalStatus: MANUAL_REVIEW_REQUIRED
+publishingStatus: POSTIZ_CONFIGURATION_REQUIRED
+sourceProvenance:
+  - user brief dated 2026-08-21
+  - context/1122.md
+  - context/philosophy.md
+  - context/programs.md
+  - context/terminology.md
+visualSystem:
+  underlay: campaigns/assets/2026-08-launch/sahara-common-core-underlay.png
+  underlaySha256: 617a6abecbc20b96fdba247797577a33690930dbcd1f2d4b4952858c31326beb
+  template: instagram-portrait
+  officialLogo: brand/logos/primary.png
+  officialLogoSha256: 82f1cbfa03051847e0a21f4c628df41ce6e02676a06dd58849df4e9bfaaf7186
+contentArc:
+  - [1, 'Sahara and Common Core are coming', 'Try a problem before you get instructions', 'Keep notes on what changed']
+  - [2, 'Begin with what you do not know', 'Write down your assumptions', 'Choose one useful test']
+  - [3, 'Build a small first attempt', 'Use the result as evidence', 'Explain your next decision']
+  - [4, 'Decide what matters first', 'Check the weakest assumption', 'Change one thing at a time']
+  - [5, 'Study the failed attempt', 'Revise from evidence', 'Keep a short decision log']
+  - [6, 'Let a peer inspect the work', 'Ask for specific critique', 'Show how you reached the decision']
+  - [7, 'Prepare for Sahara', 'Understand the Common Core approach', 'Bring something you have tried']

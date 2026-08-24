@@ -11,6 +11,10 @@ COPY docker/postiz/assets/1122-logo.svg /app/apps/frontend/public/1122-logo.svg
 COPY brand/logos/primary.png /app/apps/frontend/public/1122-logo.png
 COPY brand/logos/primary.png /app/apps/frontend/public/favicon.png
 COPY docker/postiz/1122-theme.css /tmp/1122-theme.css
+COPY docker/postiz/apply-oauth-diagnostics.mjs /tmp/apply-oauth-diagnostics.mjs
+
+RUN node /tmp/apply-oauth-diagnostics.mjs && \
+    rm /tmp/apply-oauth-diagnostics.mjs
 
 RUN set -eu; \
     stylesheets="$(find /app/apps/frontend/.next/static -type f -name '*.css')"; \
@@ -21,4 +25,3 @@ RUN set -eu; \
     done; \
     grep -Rqs -- '--1122-theme: branded' /app/apps/frontend/.next/static; \
     rm /tmp/1122-theme.css
-

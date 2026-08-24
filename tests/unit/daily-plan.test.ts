@@ -113,7 +113,7 @@ describe('daily planning', () => {
       loadCandidates: async () => [candidate({ id: 'one' })],
       createIfAbsent: async (value) => {
         draft = value;
-        return { id: 'plan-1', created: true };
+        return { id: 'plan-1', created: true, contentIds: ['content-1'] };
       },
     };
     const result = await new DailyPlanService(repository).run(new Date('2026-08-14T10:00:00Z'));
@@ -143,7 +143,7 @@ describe('daily planning', () => {
       ],
       createIfAbsent: async (value) => {
         draft = value;
-        return { id: 'plan-cadence', created: true };
+        return { id: 'plan-cadence', created: true, contentIds: ['campaign-content'] };
       },
     };
 

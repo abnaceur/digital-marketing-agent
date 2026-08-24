@@ -1,0 +1,10 @@
+http:
+  middlewares:
+    marketing-security:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        permissionsPolicy: camera=(), microphone=(), geolocation=()
+        referrerPolicy: strict-origin-when-cross-origin
+        stsSeconds: 31536000
+        stsIncludeSubdomains: true

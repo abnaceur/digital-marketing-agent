@@ -23,6 +23,7 @@ export interface ImageGenerationContent {
   id: string;
   coreIdea: string;
   visualBrief: string;
+  generationInstructions?: string[];
   variants: ImageGenerationVariant[];
 }
 
@@ -97,6 +98,9 @@ export async function processPendingImageGeneration(
             visualBrief: content.visualBrief,
             coreIdea: content.coreIdea,
             orientation,
+            ...(content.generationInstructions?.length
+              ? { generationInstructions: content.generationInstructions }
+              : {}),
           }),
         );
       }
@@ -154,19 +158,37 @@ export async function processPendingImageGeneration(
 
 export class PrismaImageGenerationRepository implements ImageGenerationRepository {
   async loadPending(limit: number, contentId?: string): Promise<ImageGenerationContent[]> {
-    const contents = await prisma.content.findMany({
-      where: {
-        ...(contentId ? { id: contentId } : {}),
-        status: { in: ['DRAFT', 'MEDIA_GENERATING'] },
-        originalityScore: { gte: 75 },
-        variants: {
-          some: { format: { in: ['IMAGE', 'CAROUSEL'] }, mediaAssetIds: { isEmpty: true } },
+    const [contents, globalSetting] = await Promise.all([
+      prisma.content.findMany({
+        where: {
+          ...(contentId ? { id: contentId } : {}),
+          status: { in: ['DRAFT', 'MEDIA_GENERATING'] },
+          originalityScore: { gte: 75 },
+          variants: {
+            some: { format: { in: ['IMAGE', 'CAROUSEL'] }, mediaAssetIds: { isEmpty: true } },
+          },
         },
-      },
-      include: { variants: true, revisions: { orderBy: { revision: 'desc' }, take: 1 } },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-    });
+        include: { variants: true, revisions: { orderBy: { revision: 'desc' }, take: 1 } },
+        orderBy: { createdAt: 'asc' },
+        take: limit,
+      }),
+      prisma.setting.findUnique({
+        where: { key: 'image_generation_rules' },
+        select: { value: true },
+      }),
+    ]);
+    const globalRules = stringList(globalSetting?.value);
+    const feedback = contents.length
+      ? await prisma.auditLog.findMany({
+          where: {
+            entityType: 'Content',
+            entityId: { in: contents.map((content) => content.id) },
+            action: 'CONTENT_IMAGE_REGENERATION_REQUESTED',
+          },
+          orderBy: { createdAt: 'asc' },
+          select: { entityId: true, metadata: true },
+        })
+      : [];
     return contents.flatMap((content) => {
       const snapshot = jsonObject(content.revisions[0]?.snapshot);
       const generated = jsonObject(snapshot.generated);
@@ -186,7 +208,22 @@ export class PrismaImageGenerationRepository implements ImageGenerationRepositor
         ];
       });
       if (!variants.length) return [];
-      return [{ id: content.id, coreIdea: content.coreIdea, visualBrief, variants }];
+      const postInstructions = feedback.flatMap((entry) => {
+        if (entry.entityId !== content.id) return [];
+        const metadata = jsonObject(entry.metadata);
+        return metadata.scope === 'POST_ONLY' && typeof metadata.comment === 'string'
+          ? [metadata.comment]
+          : [];
+      });
+      return [
+        {
+          id: content.id,
+          coreIdea: content.coreIdea,
+          visualBrief,
+          generationInstructions: [...globalRules, ...postInstructions],
+          variants,
+        },
+      ];
     });
   }
 
@@ -283,6 +320,12 @@ export class PrismaImageGenerationRepository implements ImageGenerationRepositor
       }),
     ]);
   }
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
 }
 
 export function templateForPlatform(platform: Platform): string {

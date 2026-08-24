@@ -783,11 +783,12 @@ function TodayPlan({
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [retryErrors, setRetryErrors] = useState<Record<string, string>>({});
 
-  const retryFailedContent = async (contentId: string, kind: 'generation' | 'postiz') => {
+  const retryFailedContent = async (contentId: string, kind: 'generation' | 'media' | 'postiz') => {
     setRetryingId(contentId);
     setRetryErrors((current) => ({ ...current, [contentId]: '' }));
     try {
-      const action = kind === 'postiz' ? 'retry-postiz' : 'retry-generation';
+      const action =
+        kind === 'postiz' ? 'retry-postiz' : kind === 'media' ? 'retry-media' : 'retry-generation';
       await mutate(`/api/content/${encodeURIComponent(contentId)}/${action}`, { method: 'POST' });
       await reload();
     } catch (error) {
@@ -857,9 +858,11 @@ function TodayPlan({
             const retryKind =
               failedPublications.length > 0
                 ? 'postiz'
-                : contentFailure?.action === 'CONTENT_GENERATION_FAILED'
-                  ? 'generation'
-                  : null;
+                : contentFailure?.action === 'CONTENT_IMAGE_GENERATION_FAILED'
+                  ? 'media'
+                  : contentFailure?.action === 'CONTENT_GENERATION_FAILED'
+                    ? 'generation'
+                    : null;
             const errorsOpen = openErrorId === contentId;
             return (
               <article className="plan-item" key={String(slot.id ?? index)}>
@@ -904,7 +907,9 @@ function TodayPlan({
                           ? 'Retrying…'
                           : retryKind === 'postiz'
                             ? 'Retry failed posts'
-                            : 'Retry generation'}
+                            : retryKind === 'media'
+                              ? 'Retry media'
+                              : 'Retry generation'}
                       </button>
                     </div>
                   )}
@@ -913,7 +918,11 @@ function TodayPlan({
                       <div className="publication-errors-heading">
                         <span>
                           <Icon name="alert" />
-                          {retryKind === 'postiz' ? 'Postiz submission error' : 'Generation error'}
+                          {retryKind === 'postiz'
+                            ? 'Postiz submission error'
+                            : retryKind === 'media'
+                              ? 'Media generation error'
+                              : 'Generation error'}
                         </span>
                         <small>
                           {retryKind === 'postiz'
@@ -923,11 +932,17 @@ function TodayPlan({
                             : `Failed ${formatDateTime(contentFailure?.createdAt)}`}
                         </small>
                       </div>
-                      {retryKind === 'generation' && (
+                      {(retryKind === 'generation' || retryKind === 'media') && (
                         <article>
                           <div>
-                            <b>Content generation</b>
-                            <small>Retry resumes the complete review workflow</small>
+                            <b>
+                              {retryKind === 'media' ? 'Media generation' : 'Content generation'}
+                            </b>
+                            <small>
+                              {retryKind === 'media'
+                                ? 'Retry resumes from the missing media stage'
+                                : 'Retry resumes the complete review workflow'}
+                            </small>
                           </div>
                           <p>{String(contentFailure?.error ?? 'No error detail was recorded.')}</p>
                         </article>
@@ -2705,6 +2720,7 @@ function ReviewQueue({
               <Icon name="send" /> Approve &amp; submit
             </button>
           </div>
+          <ImageRegenerationControls contentId={String(item.id)} mutate={mutate} reload={reload} />
         </article>
       ))}
       {selectedPost && (
@@ -2715,6 +2731,138 @@ function ReviewQueue({
         />
       )}
     </section>
+  );
+}
+
+function ImageRegenerationControls({
+  contentId,
+  mutate,
+  reload,
+}: {
+  contentId: string;
+  mutate: (path: string, init?: RequestInit) => Promise<unknown>;
+  reload: () => Promise<void>;
+}) {
+  const [comment, setComment] = useState('');
+  const [scope, setScope] = useState<'POST_ONLY' | 'GLOBAL_RULE'>('POST_ONLY');
+  const [status, setStatus] = useState('');
+  const [statusTone, setStatusTone] = useState<'working' | 'success' | 'error'>('working');
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setStatusTone('working');
+    setStatus('Saving feedback and queuing image regeneration…');
+    try {
+      await mutate(`/api/content/${encodeURIComponent(contentId)}/regenerate-image`, {
+        method: 'POST',
+        body: JSON.stringify({ comment, scope }),
+      });
+      setComment('');
+      setStatusTone('success');
+      setStatus('Image regeneration queued. The post copy was left unchanged.');
+      await reload();
+    } catch (error) {
+      setStatusTone('error');
+      setStatus(error instanceof Error ? error.message : 'Could not regenerate the image');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <details className="image-regeneration">
+      <summary>
+        <span className="image-regeneration-summary-icon">
+          <Icon name="camera" />
+        </span>
+        <span>
+          <b>Regenerate image only</b>
+          <small>Keep the approved copy and guide the next visual</small>
+        </span>
+        <span className="image-regeneration-badge">Image only</span>
+      </summary>
+      <form onSubmit={(event) => void submit(event)}>
+        <div className="image-regeneration-intro">
+          <Icon name="spark" />
+          <p>
+            Describe the visual change precisely. The image worker will keep the 1122 templates,
+            typography, and logo treatment intact.
+          </p>
+        </div>
+        <label className="image-direction-field">
+          <span>
+            <b>What should change?</b>
+            <small>{comment.length}/1,000</small>
+          </span>
+          <textarea
+            required
+            minLength={1}
+            maxLength={1000}
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+            placeholder="For example: place the AI worker naturally at the desk and keep the meeting room proportions realistic."
+          />
+          <small>Focus on composition, setting, people, lighting, objects, and realism.</small>
+        </label>
+        <fieldset className="image-scope-fieldset">
+          <legend>Where should this direction apply?</legend>
+          <div className="image-scope-options">
+            <label className={scope === 'POST_ONLY' ? 'selected' : ''}>
+              <input
+                type="radio"
+                name={`image-scope-${contentId}`}
+                value="POST_ONLY"
+                checked={scope === 'POST_ONLY'}
+                onChange={() => setScope('POST_ONLY')}
+              />
+              <span>
+                <b>This post only</b>
+                <small>Use once for this regenerated image.</small>
+              </span>
+              <Icon name={scope === 'POST_ONLY' ? 'check' : 'camera'} />
+            </label>
+            <label className={scope === 'GLOBAL_RULE' ? 'selected global' : ''}>
+              <input
+                type="radio"
+                name={`image-scope-${contentId}`}
+                value="GLOBAL_RULE"
+                checked={scope === 'GLOBAL_RULE'}
+                onChange={() => setScope('GLOBAL_RULE')}
+              />
+              <span>
+                <b>Reusable image rule</b>
+                <small>Apply now and to every future generated post.</small>
+              </span>
+              <Icon name={scope === 'GLOBAL_RULE' ? 'check' : 'globe'} />
+            </label>
+          </div>
+        </fieldset>
+        {scope === 'GLOBAL_RULE' && (
+          <div className="image-global-warning">
+            <Icon name="alert" />
+            <span>
+              This becomes a standing rule. Write it so it makes sense for other posts too.
+            </span>
+          </div>
+        )}
+        <div className="image-regeneration-footer">
+          <span>Text, claims, schedule, and platform variants will not be regenerated.</span>
+          <button className="primary" type="submit" disabled={submitting || !comment.trim()}>
+            <Icon name="refresh" /> {submitting ? 'Queuing image…' : 'Regenerate image'}
+          </button>
+        </div>
+        {status && (
+          <p className={`image-regeneration-status ${statusTone}`} role="status" aria-live="polite">
+            <Icon
+              name={statusTone === 'error' ? 'alert' : statusTone === 'success' ? 'check' : 'pulse'}
+            />
+            {status}
+          </p>
+        )}
+      </form>
+    </details>
   );
 }
 
@@ -2785,6 +2933,7 @@ function Campaigns({
   const [modalMode, setModalMode] = useState<'view' | 'edit' | 'delete'>('view');
   const [requestStatus, setRequestStatus] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [runningCampaignId, setRunningCampaignId] = useState<string | null>(null);
   const [newPostingTimes, setNewPostingTimes] = useState(() => campaignDefaultTimes(3));
   const normalizedQuery = query.trim().toLocaleLowerCase('en');
   const filtered = items.filter((item) => {
@@ -2834,6 +2983,22 @@ function Campaigns({
   const openCampaign = (item: JsonRecord, mode: 'view' | 'edit' | 'delete') => {
     setSelected(item);
     setModalMode(mode);
+  };
+
+  const runCampaignNow = async (item: JsonRecord) => {
+    const id = String(item.id ?? '');
+    if (!id) return;
+    setRunningCampaignId(id);
+    setRequestStatus(`Starting ${String(item.name ?? 'campaign')}…`);
+    try {
+      await mutate(`/api/campaigns/${encodeURIComponent(id)}/run-now`, { method: 'POST' });
+      setRequestStatus('Campaign workflow queued. Today’s plan will refresh automatically.');
+      await reload();
+    } catch (error) {
+      setRequestStatus(error instanceof Error ? error.message : 'Could not start the campaign.');
+    } finally {
+      setRunningCampaignId(null);
+    }
   };
 
   return (
@@ -3024,6 +3189,16 @@ function Campaigns({
                     </small>
                   </footer>
                   <div className="campaign-card-actions" aria-label="Campaign actions">
+                    {String(item.status) === 'ACTIVE' && (
+                      <button
+                        type="button"
+                        disabled={runningCampaignId === String(item.id)}
+                        onClick={() => void runCampaignNow(item)}
+                      >
+                        <Icon name="refresh" />
+                        {runningCampaignId === String(item.id) ? 'Starting…' : 'Run now'}
+                      </button>
+                    )}
                     <button type="button" onClick={() => openCampaign(item, 'view')}>
                       <Icon name="eye" /> View
                     </button>
@@ -3700,7 +3875,7 @@ function Settings({
         <div className="settings-summary-aside">
           <div className="settings-summary-pills" aria-label="Current configuration summary">
             <span>
-              <Icon name="shield" /> {approvalRequired ? 'Manual approval' : 'Hybrid dry run'}
+              <Icon name="shield" /> {approvalRequired ? 'Review required' : 'Automatic submission'}
             </span>
             <span>
               <Icon name="grid" /> {pillars.filter((pillar) => pillar.enabled).length} active
@@ -3768,7 +3943,7 @@ function Settings({
         >
           <div className="setting-row">
             <div className="setting-copy">
-              <h3>Approval mode</h3>
+              <h3>Review required</h3>
               <p>{approvalReason}</p>
             </div>
             <button
@@ -3786,9 +3961,13 @@ function Settings({
                 <Icon name={approvalRequired ? 'check' : 'refresh'} />
               </span>
               <span>
-                <b>{approvalRequired ? 'Manual review required' : 'Hybrid dry run'}</b>
+                <b>{approvalRequired ? 'Review before submitting' : 'Submit automatically'}</b>
                 <small>
-                  {canDisableApproval ? 'Select to toggle' : 'Locked by production policy'}
+                  {canDisableApproval
+                    ? approvalRequired
+                      ? 'Approved content must be submitted by a person'
+                      : 'Content that passes every quality gate is submitted automatically'
+                    : 'Locked by production policy'}
                 </small>
               </span>
               <span className="recommended-badge">{approvalRequired ? 'On' : 'Off'}</span>
@@ -4475,6 +4654,8 @@ function CodexSettings({
   const [status, setStatus] = useState<JsonRecord | null>(null);
   const [logs, setLogs] = useState<JsonRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [authAction, setAuthAction] = useState<'login' | 'logout' | null>(null);
+  const [codeCopied, setCodeCopied] = useState(false);
   const [loginError, setLoginError] = useState('');
 
   const refresh = async () => {
@@ -4503,11 +4684,27 @@ function CodexSettings({
 
   const login = async () => {
     setLoginError('');
+    setAuthAction('login');
     try {
       await mutate('/api/codex/login', { method: 'POST' });
       await refresh();
     } catch (error) {
       setLoginError(error instanceof Error ? error.message : 'Could not start Codex login');
+    } finally {
+      setAuthAction(null);
+    }
+  };
+
+  const logout = async () => {
+    setLoginError('');
+    setAuthAction('logout');
+    try {
+      await mutate('/api/codex/logout', { method: 'POST' });
+      await refresh();
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : 'Could not log out of Codex');
+    } finally {
+      setAuthAction(null);
     }
   };
 
@@ -4515,6 +4712,10 @@ function CodexSettings({
   const loggedIn = status?.loggedIn === true;
   const loginRunning = loginState.running === true;
   const loginOutput = String(loginState.output ?? '');
+  const verificationUrl = String(loginState.verificationUrl ?? '');
+  const userCode = String(loginState.userCode ?? '');
+
+  useEffect(() => setCodeCopied(false), [userCode]);
 
   return (
     <SettingsCard
@@ -4536,11 +4737,20 @@ function CodexSettings({
             </small>
           </div>
         </div>
-        {!loggedIn && (
+        {loggedIn ? (
+          <button
+            className="codex-login-button codex-logout-button"
+            type="button"
+            disabled={authAction !== null}
+            onClick={() => void logout()}
+          >
+            <Icon name="key" /> {authAction === 'logout' ? 'Logging out…' : 'Log out'}
+          </button>
+        ) : (
           <button
             className="primary codex-login-button"
             type="button"
-            disabled={loginRunning}
+            disabled={loginRunning || authAction !== null}
             onClick={() => void login()}
           >
             <Icon name="globe" /> {loginRunning ? 'Waiting for browser…' : 'Log in with browser'}
@@ -4549,8 +4759,48 @@ function CodexSettings({
       </div>
       {!loggedIn && (loginRunning || loginOutput) && (
         <div className="codex-login-output" role="status" aria-live="polite">
-          <span className="input-label">Browser sign-in instructions</span>
-          <pre>{loginOutput || 'Starting Codex device login…'}</pre>
+          <div className="codex-login-heading">
+            <span className="input-label">Browser sign-in instructions</span>
+            <small>The code expires after 15 minutes</small>
+          </div>
+          {verificationUrl && userCode && (
+            <ol className="codex-login-steps">
+              <li>
+                <span>1</span>
+                <div>
+                  <b>Open the secure Codex page</b>
+                  <a href={verificationUrl} target="_blank" rel="noreferrer">
+                    Continue to browser sign-in <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </li>
+              <li>
+                <span>2</span>
+                <div>
+                  <b>Enter this one-time code</b>
+                  <div className="codex-device-code">
+                    <code>{userCode}</code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard
+                          .writeText(userCode)
+                          .then(() => setCodeCopied(true))
+                          .catch(() =>
+                            setLoginError('Could not copy the code. Select it manually.'),
+                          );
+                      }}
+                    >
+                      {codeCopied ? 'Copied' : 'Copy code'}
+                    </button>
+                  </div>
+                </div>
+              </li>
+            </ol>
+          )}
+          {!(verificationUrl && userCode) && (
+            <pre>{loginOutput || 'Starting Codex device login…'}</pre>
+          )}
         </div>
       )}
       {loginError && <div className="codex-error">{loginError}</div>}

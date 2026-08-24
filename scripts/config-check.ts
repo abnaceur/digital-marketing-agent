@@ -32,7 +32,10 @@ if (production) {
   }
   for (const key of ['POSTIZ_MAIN_URL', 'POSTIZ_URL'] as const) {
     const value = process.env[key];
-    if (value && !value.startsWith('https://')) issues.push(`${key} must use HTTPS in production`);
+    const privatePostizUrl = key === 'POSTIZ_URL' && value?.startsWith('http://postiz:5000/');
+    if (value && !value.startsWith('https://') && !privatePostizUrl) {
+      issues.push(`${key} must use HTTPS in production`);
+    }
   }
 }
 

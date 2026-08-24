@@ -4,7 +4,13 @@ FROM node:20-bookworm-slim AS base
 ARG CODEX_CLI_VERSION=0.147.0
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 RUN npm install --global "@openai/codex@${CODEX_CLI_VERSION}" && codex --version
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    fonts-dejavu-core \
+    fonts-noto-core \
+    fontconfig \
+  && fc-cache -f \
+  && rm -rf /var/lib/apt/lists/*
 COPY --from=ffmpeg /ffmpeg /usr/local/bin/ffmpeg
 COPY --from=ffmpeg /ffprobe /usr/local/bin/ffprobe
 RUN ffmpeg -version | grep -q "ffmpeg version 7.1.1"

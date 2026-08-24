@@ -27,6 +27,7 @@ describe('marketing schedules', () => {
       { id: '1122-daily-content-generation', cron: '30 7 * * *' },
       { id: '1122-daily-editorial-review', cron: '30 8 * * *' },
       { id: '1122-daily-metrics-sync', cron: '0 5 * * *' },
+      { id: '1122-image-generation-retry', cron: '*/15 * * * *' },
       { id: '1122-postiz-pending-retry', cron: '*/5 * * * *' },
       { id: '1122-daily-learning', cron: '30 5 * * *' },
     ]);
@@ -37,8 +38,8 @@ describe('marketing schedules', () => {
   it('upserts every schedule through the writer', async () => {
     const writer = new MemoryScheduleWriter();
     const results = await ensureMarketingSchedules(writer);
-    expect(writer.definitions).toHaveLength(10);
-    expect(results).toHaveLength(10);
+    expect(writer.definitions).toHaveLength(11);
+    expect(results).toHaveLength(11);
     expect(results.every((result) => result.status === 'created')).toBe(true);
   });
 

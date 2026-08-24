@@ -84,6 +84,9 @@ describe('marketing activities', () => {
         run: async () => ({ considered: 1, completed: 1, failed: 0, blocked: 0, outputs: 3 }),
       },
       editorialReview: { run: async () => ({ considered: 2, passed: 1, rejected: 1 }) },
+      automaticSubmission: {
+        run: async () => ({ approved: 1, submitted: 1, skipped: 0 }),
+      },
       postizSubmission: {
         run: async () => ({
           considered: 2,
@@ -138,6 +141,7 @@ describe('marketing activities', () => {
     });
     await expect(activities.runEditorialReview('plan:plan-1')).resolves.toMatchObject({
       passed: 1,
+      automaticSubmission: { approved: 1, submitted: 1, skipped: 0 },
     });
     await expect(activities.runPostizSubmission('approved')).resolves.toMatchObject({
       scheduled: 1,

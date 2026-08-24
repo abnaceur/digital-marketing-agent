@@ -53,6 +53,7 @@ command -v openssl >/dev/null || { echo "OpenSSL: MISSING"; exit 1; }
 set_secret_if_empty POSTIZ_JWT_SECRET 32
 set_secret_if_empty POSTIZ_DB_PASSWORD 24
 set_secret_if_empty MARKETING_DB_PASSWORD 24
+set_secret_if_empty TEMPORAL_DB_PASSWORD 24
 set_secret_if_empty MINIO_ACCESS_KEY 12
 set_secret_if_empty MINIO_SECRET_KEY 24
 set_secret_if_empty ADMIN_API_TOKEN 32

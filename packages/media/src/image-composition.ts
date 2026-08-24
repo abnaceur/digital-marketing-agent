@@ -40,6 +40,8 @@ export async function composeBrandedImage(input: BrandedImageInput): Promise<Buf
 
 function buildTextOverlay(input: BrandedImageInput): string {
   const { template, brand } = input;
+  const headlineFont = fontFamilyStack(brand.typography.families.primary);
+  const bodyFont = fontFamilyStack(brand.typography.families.primary);
   const headlineLines = wrapText(
     input.headline,
     Math.max(12, Math.floor(template.textArea.width / (brand.typography.scale.headline * 0.58))),
@@ -73,9 +75,13 @@ function buildTextOverlay(input: BrandedImageInput): string {
   return `<svg width="${template.width}" height="${template.height}" xmlns="http://www.w3.org/2000/svg">
   <rect x="${template.textArea.x}" y="${template.textArea.y}" width="${template.textArea.width}" height="${panelHeight}" rx="12" fill="${brand.colors.background}" fill-opacity="0.88"/>
   <rect x="${template.textArea.x}" y="${template.textArea.y}" width="12" height="${panelHeight}" fill="${brand.colors.accent}"/>
-  <text font-family="${escapeXml(brand.typography.families.primary)}" font-size="${brand.typography.scale.headline}" font-weight="700" fill="${brand.colors.foreground}">${headline}</text>
-  <text font-family="${escapeXml(brand.typography.families.primary)}" font-size="${brand.typography.scale.body}" font-weight="400" fill="${brand.colors.foreground}">${body}</text>
+  <text font-family="${escapeXml(headlineFont)}" font-size="${brand.typography.scale.headline}" font-weight="700" fill="${brand.colors.foreground}">${headline}</text>
+  <text font-family="${escapeXml(bodyFont)}" font-size="${brand.typography.scale.body}" font-weight="400" fill="${brand.colors.foreground}">${body}</text>
 </svg>`;
+}
+
+function fontFamilyStack(preferred: string): string {
+  return [preferred, 'Noto Sans', 'DejaVu Sans', 'sans-serif'].filter(Boolean).join(', ');
 }
 
 function wrapText(value: string, maximumCharacters: number): string[] {

@@ -32,5 +32,7 @@ export interface DailyPlanDraft {
 
 export interface DailyPlanRepository {
   loadCandidates(planDate: Date): Promise<PlanningCandidate[]>;
-  createIfAbsent(draft: DailyPlanDraft): Promise<{ id: string; created: boolean }>;
+  createIfAbsent(
+    draft: DailyPlanDraft,
+  ): Promise<{ id: string; created: boolean; contentIds: string[] }>;
 }

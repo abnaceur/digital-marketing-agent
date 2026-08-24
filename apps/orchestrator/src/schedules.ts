@@ -115,6 +115,18 @@ export function marketingScheduleDefinitions(
       },
     },
     {
+      key: 'IMAGE_GENERATION_RETRY',
+      definition: {
+        id: '1122-image-generation-retry',
+        workflowType: 'imageGenerationWorkflow',
+        cron: scheduleCron(env, 'IMAGE_GENERATION_RETRY', '*/15 * * * *'),
+        timezone,
+        taskQueue,
+        args: ['pending-retry'],
+        summary: 'Retry draft content whose required generated media is still missing.',
+      },
+    },
+    {
       key: 'POSTIZ_RETRY',
       definition: {
         id: '1122-postiz-pending-retry',

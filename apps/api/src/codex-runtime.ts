@@ -14,6 +14,8 @@ export interface CodexRuntimeStatus {
   login: {
     running: boolean;
     output: string;
+    verificationUrl?: string;
+    userCode?: string;
     exitCode?: number | null;
   };
 }
@@ -62,13 +64,15 @@ export class CodexRuntime {
           ? 'api-key'
           : 'unknown';
     }
+    const safeLoginOutput = redact(this.loginOutput);
     return {
       loggedIn,
       method,
       checkedAt: new Date().toISOString(),
       login: {
         running: Boolean(this.loginProcess),
-        output: redact(this.loginOutput),
+        output: safeLoginOutput,
+        ...loginDetails(safeLoginOutput),
         ...(this.loginProcess || this.loginExitCode === undefined
           ? {}
           : { exitCode: this.loginExitCode }),
@@ -99,6 +103,25 @@ export class CodexRuntime {
       this.loginProcess = undefined;
     });
     return { running: true, output: '' };
+  }
+
+  async logout(): Promise<void> {
+    const loginProcess = this.loginProcess;
+    if (loginProcess) {
+      loginProcess.kill('SIGTERM');
+      await new Promise<void>((resolvePromise) =>
+        loginProcess.once('close', () => resolvePromise()),
+      );
+    }
+    await execFileAsync(this.executable, ['logout'], {
+      cwd: '/tmp',
+      env: codexEnvironment(),
+      timeout: 30_000,
+      maxBuffer: 256_000,
+    });
+    this.loginProcess = undefined;
+    this.loginOutput = '';
+    this.loginExitCode = undefined;
   }
 
   async logs(limit = 20): Promise<{ items: CodexRuntimeLog[] }> {
@@ -137,10 +160,23 @@ export class CodexRuntime {
   }
 }
 
+export function loginDetails(output: string): { verificationUrl?: string; userCode?: string } {
+  const plain = output.replace(/\u001b\[[0-?]*[ -/]*[@-~]/gu, '');
+  const verificationUrl = plain.match(/https:\/\/[^\s]+/u)?.[0]?.replace(/[),.;]+$/u, '');
+  const userCode =
+    plain.match(/(?:enter|code(?: is)?)[^A-Z0-9]{0,80}([A-Z0-9]{4,6}(?:-[A-Z0-9]{4,6})+)/iu)?.[1] ??
+    plain.match(/\b[A-Z0-9]{4,6}(?:-[A-Z0-9]{4,6})+\b/u)?.[0];
+  return {
+    ...(verificationUrl ? { verificationUrl } : {}),
+    ...(userCode ? { userCode: userCode.toUpperCase() } : {}),
+  };
+}
+
 function codexEnvironment(): NodeJS.ProcessEnv {
   const allowed = [
     'PATH',
     'HOME',
+    'CODEX_HOME',
     'USER',
     'LOGNAME',
     'LANG',

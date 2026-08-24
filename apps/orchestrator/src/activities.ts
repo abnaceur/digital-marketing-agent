@@ -1,4 +1,6 @@
 import {
+  ApprovalPolicyError,
+  ApprovalService,
   ContentGenerationService,
   CodexContentModel,
   CodexEditorialCriticModel,
@@ -10,6 +12,7 @@ import {
   PrismaContentGenerationRepository,
   PrismaEditorialRepository,
   PrismaOriginalityRepository,
+  PrismaApprovalRepository,
 } from '@1122/ai';
 import {
   MetricsSyncService,
@@ -54,6 +57,10 @@ interface ContentTargetRunnable<T> {
   run(contentId?: string): Promise<T>;
 }
 
+interface AutomaticSubmissionRunnable {
+  run(contentId?: string): Promise<{ approved: number; submitted: number; skipped: number }>;
+}
+
 interface ResearchRunResult {
   retrieved: number;
   unique: number;
@@ -74,6 +81,7 @@ interface TrendRunResult {
 interface PlanRunResult {
   id: string;
   created: boolean;
+  contentIds: string[];
 }
 
 interface ContentGenerationRunResult {
@@ -174,6 +182,7 @@ export interface MarketingActivityDependencies {
   imageIngestion: Runnable<ImageInboxRunResult>;
   imageGeneration: ContentTargetRunnable<ImageGenerationRunResult>;
   editorialReview: TargetedRunnable<EditorialRunResult>;
+  automaticSubmission?: AutomaticSubmissionRunnable;
   postizSubmission: Runnable<PostizSubmissionRunResult>;
   metricsSync: Runnable<MetricsSyncRunResult>;
   performanceLearning: Runnable<PerformanceLearningRunResult>;
@@ -304,7 +313,16 @@ export function createMarketingActivities(
       return dependencies.tracker.run({
         type: 'EDITORIAL',
         inputReference: reference ?? 'pending-review',
-        operation: () => dependencies.editorialReview.run(contentId ? 1 : undefined, contentId),
+        operation: async () => {
+          const review = await dependencies.editorialReview.run(
+            contentId ? 1 : undefined,
+            contentId,
+          );
+          const automaticSubmission = dependencies.automaticSubmission
+            ? await dependencies.automaticSubmission.run(contentId)
+            : undefined;
+          return automaticSubmission ? { ...review, automaticSubmission } : review;
+        },
         outputReference: (result) =>
           `editorial:${String(result.passed)}:${String(result.rejected)}`,
         completionMetadata: (result) => ({ ...result }),
@@ -368,6 +386,15 @@ export function createMarketingActivities(
 const tracker = new AgentRunTracker(new PrismaAgentRunRepository());
 const marketingContext = await loadMarketingContext();
 const postizClient = createPostizClient();
+const postizSubmission = new PostizSubmissionService(
+  postizClient,
+  new PrismaSubmissionRepository(),
+  {
+    dryRun: process.env.POSTIZ_SUBMISSION_ENABLED !== 'true',
+    integrationIds: integrationIdsFromEnv(),
+    packageRoot: process.env.CONTENT_PACKAGE_ROOT ?? './generated/content-packages',
+  },
+);
 
 export const activities = createMarketingActivities({
   tracker,
@@ -420,11 +447,40 @@ export const activities = createMarketingActivities({
     new CodexEditorialCriticModel(),
     new PrismaEditorialRepository(),
   ),
-  postizSubmission: new PostizSubmissionService(postizClient, new PrismaSubmissionRepository(), {
-    dryRun: process.env.POSTIZ_SUBMISSION_ENABLED !== 'true',
-    integrationIds: integrationIdsFromEnv(),
-    packageRoot: process.env.CONTENT_PACKAGE_ROOT ?? './generated/content-packages',
-  }),
+  automaticSubmission: {
+    async run(contentId?: string) {
+      const setting = await prisma.setting.findUnique({ where: { key: 'approval_mode' } });
+      const configuredMode = setting?.value === 'HYBRID' ? 'HYBRID' : 'MANUAL';
+      const automationAllowed =
+        configuredMode === 'HYBRID' &&
+        process.env.NODE_ENV !== 'production' &&
+        process.env.POSTIZ_SUBMISSION_ENABLED !== 'true';
+      if (!automationAllowed) return { approved: 0, submitted: 0, skipped: 0 };
+
+      const candidates = await prisma.content.findMany({
+        where: { status: 'REVIEW', ...(contentId ? { id: contentId } : {}) },
+        select: { id: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      const approvals = new ApprovalService(new PrismaApprovalRepository(), 'HYBRID');
+      let approved = 0;
+      let submitted = 0;
+      let skipped = 0;
+      for (const candidate of candidates) {
+        try {
+          await approvals.approve(candidate.id, 'automatic-approval', false);
+          approved += 1;
+          const result = await postizSubmission.run(50, candidate.id);
+          submitted += result.submitted + result.scheduled;
+        } catch (error) {
+          if (!(error instanceof ApprovalPolicyError)) throw error;
+          skipped += 1;
+        }
+      }
+      return { approved, submitted, skipped };
+    },
+  },
+  postizSubmission,
   metricsSync: new MetricsSyncService(postizClient, new PrismaMetricsRepository()),
   performanceLearning: new PerformanceLearningService(new PrismaPerformanceLearningRepository()),
   videoAnalysis: { run: () => processPendingVideoAnalysis() },

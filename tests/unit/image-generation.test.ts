@@ -43,6 +43,10 @@ describe('image generation and deterministic branding', () => {
         visualBrief: 'A builder inspecting a physical prototype in a workshop.',
         coreIdea: 'Learning is visible in decisions and iteration.',
         orientation: 'portrait',
+        generationInstructions: [
+          'Keep the worker naturally positioned at the desk.',
+          'Use realistic office-room proportions.',
+        ],
       }),
     ).resolves.toMatchObject({
       mimeType: 'image/png',
@@ -54,7 +58,7 @@ describe('image generation and deterministic branding', () => {
         artifacts: ['underlying.png'],
         sandbox: 'workspace-write',
         prompt: expect.stringMatching(
-          /built-in image generation.*1024x1536.*no text.*logos.*watermarks/s,
+          /built-in image generation.*1024x1536.*naturally positioned.*office-room proportions.*no text.*logos.*watermarks/s,
         ),
       }),
     );

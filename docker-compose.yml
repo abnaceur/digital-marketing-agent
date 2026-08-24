@@ -1,5 +1,11 @@
 name: 1122-marketing-agent
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
 services:
   marketing-postgres:
     image: postgres:17-alpine
@@ -15,19 +21,27 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    networks: [marketing-internal]
+    mem_limit: 512m
+    cpus: 0.50
+    logging: *default-logging
 
   temporal-postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: temporal
-      POSTGRES_PASSWORD: temporal
+      POSTGRES_PASSWORD: ${TEMPORAL_DB_PASSWORD:?Set TEMPORAL_DB_PASSWORD}
     volumes: ['temporal-postgres-data:/var/lib/postgresql/data']
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U temporal']
       interval: 5s
       timeout: 5s
       retries: 20
+    networks: [marketing-internal]
+    mem_limit: 384m
+    cpus: 0.35
+    logging: *default-logging
 
   temporal-elasticsearch:
     image: elasticsearch:7.17.27
@@ -51,6 +65,10 @@ services:
       timeout: 10s
       retries: 10
       start_period: 60s
+    networks: [marketing-internal]
+    mem_limit: 768m
+    cpus: 0.50
+    logging: *default-logging
 
   temporal:
     image: temporalio/auto-setup:1.28.1
@@ -62,7 +80,7 @@ services:
       DB: postgres12
       DB_PORT: 5432
       POSTGRES_USER: temporal
-      POSTGRES_PWD: temporal
+      POSTGRES_PWD: ${TEMPORAL_DB_PASSWORD:?Set TEMPORAL_DB_PASSWORD}
       POSTGRES_SEEDS: temporal-postgres
       DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/development-sql.yaml
       ENABLE_ES: 'true'
@@ -72,11 +90,15 @@ services:
     ports: ['127.0.0.1:7233:7233']
     volumes: ['./dynamicconfig:/etc/temporal/config/dynamicconfig:ro']
     healthcheck:
-      test: ['CMD-SHELL', 'temporal operator cluster health --address $$(hostname -i):7233']
+      test: ['CMD', 'temporal', 'operator', 'cluster', 'health', '--address', 'temporal:7233']
       interval: 15s
       timeout: 5s
       retries: 10
       start_period: 30s
+    networks: [marketing-internal]
+    mem_limit: 512m
+    cpus: 0.50
+    logging: *default-logging
 
   temporal-ui:
     image: temporalio/ui:2.34.0
@@ -87,6 +109,10 @@ services:
       TEMPORAL_ADDRESS: temporal:7233
       TEMPORAL_CORS_ORIGINS: http://localhost:4101
     ports: ['127.0.0.1:${TEMPORAL_UI_PORT:-8088}:8080']
+    networks: [marketing-internal]
+    mem_limit: 192m
+    cpus: 0.20
+    logging: *default-logging
 
   postiz-postgres:
     image: postgres:17-alpine
@@ -102,11 +128,15 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+    networks: [marketing-internal]
+    mem_limit: 640m
+    cpus: 0.50
+    logging: *default-logging
 
   postiz-redis:
     image: redis:7.2-alpine
     restart: unless-stopped
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
     volumes: ['postiz-redis-data:/data']
     healthcheck:
       test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
@@ -114,6 +144,10 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
+    networks: [marketing-internal]
+    mem_limit: 320m
+    cpus: 0.25
+    logging: *default-logging
 
   postiz:
     image: ${POSTIZ_BRANDED_IMAGE:-1122/postiz:v2.22.1-1122}
@@ -175,6 +209,10 @@ services:
       postiz-postgres: { condition: service_healthy }
       postiz-redis: { condition: service_healthy }
       temporal: { condition: service_healthy }
+    networks: [marketing-public, marketing-internal]
+    mem_limit: 2g
+    cpus: 1.00
+    logging: *default-logging
 
   marketing-minio:
     image: minio/minio:RELEASE.2025-02-07T23-21-09Z
@@ -185,6 +223,15 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-marketing-local-secret}
     ports: ['9000:9000', '9001:9001']
     volumes: ['marketing-minio-data:/data']
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:9000/minio/health/live']
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    networks: [marketing-internal]
+    mem_limit: 384m
+    cpus: 0.30
+    logging: *default-logging
 
   marketing-api:
     profiles: ['app']
@@ -201,8 +248,8 @@ services:
       marketing-postgres: { condition: service_healthy }
       temporal: { condition: service_healthy }
     volumes:
-      - ./materials:/app/materials
-      - ./generated:/app/generated
+      - ${MEDIA_HOST_ROOT:-./materials}:/app/materials
+      - ${GENERATED_HOST_ROOT:-./generated}:/app/generated
       - marketing-codex-auth:/root/.codex
     ports: ['4100:4100']
     healthcheck:
@@ -216,6 +263,10 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    networks: [marketing-public, marketing-internal]
+    mem_limit: 512m
+    cpus: 0.50
+    logging: *default-logging
 
   marketing-worker:
     profiles: ['legacy-worker']
@@ -227,11 +278,16 @@ services:
       POSTIZ_URL: http://postiz:5000/api/public/v1
       # Marketing inference uses the mounted ChatGPT-authenticated Codex CLI session.
     volumes:
-      - ./materials:/app/materials
-      - ./generated:/app/generated
+      - ${MEDIA_HOST_ROOT:-./materials}:/app/materials
+      - ${GENERATED_HOST_ROOT:-./generated}:/app/generated
       - marketing-codex-auth:/root/.codex
     depends_on:
       marketing-postgres: { condition: service_healthy }
+    networks: [marketing-public, marketing-internal]
+    mem_limit: 768m
+    cpus: 0.75
+    pids_limit: 256
+    logging: *default-logging
 
   marketing-orchestrator:
     profiles: ['app']
@@ -245,8 +301,8 @@ services:
       POSTIZ_URL: http://postiz:5000/api/public/v1
       # Marketing inference uses the mounted ChatGPT-authenticated Codex CLI session.
     volumes:
-      - ./materials:/app/materials
-      - ./generated:/app/generated
+      - ${MEDIA_HOST_ROOT:-./materials}:/app/materials
+      - ${GENERATED_HOST_ROOT:-./generated}:/app/generated
       - marketing-codex-auth:/root/.codex
     depends_on:
       temporal: { condition: service_healthy }
@@ -262,6 +318,11 @@ services:
       interval: 20s
       timeout: 5s
       retries: 5
+    networks: [marketing-public, marketing-internal]
+    mem_limit: 768m
+    cpus: 0.75
+    pids_limit: 256
+    logging: *default-logging
 
   marketing-admin:
     profiles: ['app']
@@ -283,6 +344,17 @@ services:
       interval: 20s
       timeout: 5s
       retries: 5
+    networks: [marketing-public]
+    mem_limit: 192m
+    cpus: 0.25
+    logging: *default-logging
+
+networks:
+  marketing-public:
+    name: 1122-marketing-public
+  marketing-internal:
+    name: 1122-marketing-internal
+    internal: true
 
 volumes:
   marketing-codex-auth:

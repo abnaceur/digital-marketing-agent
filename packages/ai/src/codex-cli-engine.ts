@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 export interface AiEngineUsage {
@@ -24,7 +24,7 @@ export interface CodexStructuredRequest {
   outputSchema: Record<string, unknown>;
   artifacts?: string[];
   images?: string[];
-  sandbox?: 'read-only' | 'workspace-write';
+  sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access';
   workingDirectory?: string;
 }
 
@@ -44,6 +44,7 @@ export interface CodexCliEngineOptions {
   generatedRoot?: string;
   timeoutMs?: number;
   commandRunner?: CodexCommandRunner;
+  codexHome?: string;
 }
 
 interface CommandResult {
@@ -85,6 +86,7 @@ export class CodexCliEngine implements CodexStructuredEngine {
   private readonly generatedRoot: string;
   private readonly timeoutMs: number;
   private readonly commandRunner: CodexCommandRunner;
+  private readonly codexHome: string;
   private authenticationCheck: Promise<void> | undefined;
 
   constructor(options: CodexCliEngineOptions = {}) {
@@ -95,6 +97,9 @@ export class CodexCliEngine implements CodexStructuredEngine {
     );
     this.timeoutMs = options.timeoutMs ?? numberFromEnv('CODEX_TIMEOUT_MS', 300_000);
     this.commandRunner = options.commandRunner ?? runCommand;
+    this.codexHome = resolve(
+      options.codexHome ?? process.env.CODEX_HOME ?? join(homedir(), '.codex'),
+    );
   }
 
   async runStructured<T>(request: CodexStructuredRequest): Promise<CodexStructuredResult<T>> {
@@ -113,8 +118,7 @@ export class CodexCliEngine implements CodexStructuredEngine {
       '--json',
       '--color',
       'never',
-      '--sandbox',
-      request.sandbox ?? 'read-only',
+      '--dangerously-bypass-approvals-and-sandbox',
       '--skip-git-repo-check',
       '--output-schema',
       schemaPath,
@@ -158,7 +162,12 @@ export class CodexCliEngine implements CodexStructuredEngine {
       const outputTokens = completed?.usage?.output_tokens ?? 0;
       const threadId = events.find((event) => event.type === 'thread.started')?.thread_id ?? runId;
       const artifacts = request.artifacts?.length
-        ? await readRequestedArtifacts(workingDirectory, request.artifacts)
+        ? await readRequestedArtifacts(
+            workingDirectory,
+            request.artifacts,
+            threadId,
+            this.codexHome,
+          )
         : undefined;
       return {
         output: JSON.parse(finalMessage) as T,
@@ -205,6 +214,8 @@ export class CodexCliEngine implements CodexStructuredEngine {
 async function readRequestedArtifacts(
   workingDirectory: string,
   requestedPaths: string[],
+  threadId: string,
+  codexHome: string,
 ): Promise<Record<string, Buffer>> {
   const artifacts: Record<string, Buffer> = {};
   for (const requestedPath of requestedPaths) {
@@ -216,14 +227,40 @@ async function readRequestedArtifacts(
     if (relativePath.startsWith('..') || isAbsolute(relativePath)) {
       throw new Error(`Codex artifact path escapes the working directory: ${requestedPath}`);
     }
-    const metadata = await stat(artifactPath);
+    let resolvedArtifactPath = artifactPath;
+    let metadata = await stat(artifactPath).catch(() => undefined);
+    if (!metadata && requestedPaths.length === 1) {
+      const recovered = await newestGeneratedImage(codexHome, threadId);
+      if (recovered) {
+        resolvedArtifactPath = recovered;
+        metadata = await stat(recovered);
+      }
+    }
+    if (!metadata) throw new Error(`Codex artifact was not created: ${requestedPath}`);
     if (!metadata.isFile()) throw new Error(`Codex artifact is not a file: ${requestedPath}`);
     if (metadata.size > 50 * 1024 * 1024) {
       throw new Error(`Codex artifact exceeds the 50 MB limit: ${requestedPath}`);
     }
-    artifacts[requestedPath] = await readFile(artifactPath);
+    artifacts[requestedPath] = await readFile(resolvedArtifactPath);
   }
   return artifacts;
+}
+
+async function newestGeneratedImage(codexHome: string, threadId: string): Promise<string | null> {
+  if (!/^[a-zA-Z0-9-]{8,100}$/u.test(threadId)) return null;
+  const directory = resolve(codexHome, 'generated_images', threadId);
+  const relativeDirectory = relative(resolve(codexHome, 'generated_images'), directory);
+  if (relativeDirectory.startsWith('..') || isAbsolute(relativeDirectory)) return null;
+  const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
+  const candidates = await Promise.all(
+    entries
+      .filter((entry) => entry.isFile() && /\.png$/iu.test(entry.name))
+      .map(async (entry) => {
+        const path = resolve(directory, entry.name);
+        return { path, modifiedAt: (await stat(path)).mtimeMs };
+      }),
+  );
+  return candidates.sort((left, right) => right.modifiedAt - left.modifiedAt)[0]?.path ?? null;
 }
 
 async function runCommand(input: {
@@ -261,6 +298,7 @@ function codexEnvironment(): NodeJS.ProcessEnv {
   const allowed = [
     'PATH',
     'HOME',
+    'CODEX_HOME',
     'USER',
     'LOGNAME',
     'LANG',

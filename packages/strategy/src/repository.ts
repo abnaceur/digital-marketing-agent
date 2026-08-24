@@ -6,6 +6,7 @@ import type { DailyPlanDraft, DailyPlanRepository, PlanningCandidate } from './t
 export class PrismaDailyPlanRepository implements DailyPlanRepository {
   async loadCandidates(planDate: Date): Promise<PlanningCandidate[]> {
     const recent = new Date(planDate.getTime() - 90 * 24 * 60 * 60 * 1000);
+    const nextPlanDate = new Date(planDate.getTime() + 24 * 60 * 60 * 1000);
     const usedReferences = new Set(
       (
         await prisma.content.findMany({
@@ -32,7 +33,7 @@ export class PrismaDailyPlanRepository implements DailyPlanRepository {
           take: 20,
         }),
         prisma.campaign.findMany({
-          where: { status: 'ACTIVE', startsAt: { lte: planDate }, endsAt: { gte: planDate } },
+          where: { status: 'ACTIVE', startsAt: { lt: nextPlanDate }, endsAt: { gte: planDate } },
           orderBy: { priority: 'asc' },
         }),
         prisma.marketingInsight.findMany({
@@ -153,21 +154,43 @@ export class PrismaDailyPlanRepository implements DailyPlanRepository {
     );
   }
 
-  async createIfAbsent(draft: DailyPlanDraft): Promise<{ id: string; created: boolean }> {
-    const existing = await prisma.dailyPlan.findUnique({ where: { planDate: draft.planDate } });
-    if (existing) return { id: existing.id, created: false };
+  async createIfAbsent(
+    draft: DailyPlanDraft,
+  ): Promise<{ id: string; created: boolean; contentIds: string[] }> {
+    const existing = await prisma.dailyPlan.findUnique({
+      where: { planDate: draft.planDate },
+      include: { slots: true },
+    });
+    if (existing && existing.slots.some((slot) => slot.contentId)) {
+      return {
+        id: existing.id,
+        created: false,
+        contentIds: existing.slots.flatMap((slot) => (slot.contentId ? [slot.contentId] : [])),
+      };
+    }
     const channelSetting = await prisma.setting.findUnique({ where: { key: 'content_channels' } });
-    const plan = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const campaignId = draft.slots.find((slot) => slot.candidate?.campaignId)?.candidate
         ?.campaignId;
-      const created = await tx.dailyPlan.create({
-        data: {
-          planDate: draft.planDate,
-          target: draft.target,
-          status: 'READY',
-          ...(campaignId ? { campaignId } : {}),
-        },
-      });
+      const created = existing
+        ? await tx.dailyPlan.update({
+            where: { id: existing.id },
+            data: {
+              target: draft.target,
+              status: 'READY',
+              campaignId: campaignId ?? null,
+              slots: { deleteMany: {} },
+            },
+          })
+        : await tx.dailyPlan.create({
+            data: {
+              planDate: draft.planDate,
+              target: draft.target,
+              status: 'READY',
+              ...(campaignId ? { campaignId } : {}),
+            },
+          });
+      const contentIds: string[] = [];
       for (const slot of draft.slots) {
         let contentId: string | undefined;
         if (slot.candidate) {
@@ -187,6 +210,7 @@ export class PrismaDailyPlanRepository implements DailyPlanRepository {
             },
           });
           contentId = content.id;
+          contentIds.push(content.id);
           if (slot.candidate.sourceType === 'RESEARCH') {
             const trendId = slot.candidate.sourceReference.replace(/^trend:/, '');
             await tx.trend.update({ where: { id: trendId }, data: { usedAt: new Date() } });
@@ -203,9 +227,9 @@ export class PrismaDailyPlanRepository implements DailyPlanRepository {
           },
         });
       }
-      return created;
+      return { plan: created, contentIds };
     });
-    return { id: plan.id, created: true };
+    return { id: result.plan.id, created: !existing, contentIds: result.contentIds };
   }
 }
 

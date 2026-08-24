@@ -3,7 +3,7 @@ import { proxyActivities } from '@temporalio/workflow';
 export interface MarketingActivities {
   runDailyResearch(): Promise<unknown>;
   runTrendAnalysis(): Promise<unknown>;
-  runDailyPlan(): Promise<unknown>;
+  runDailyPlan(): Promise<{ id: string; created: boolean; contentIds: string[] }>;
   runContentGeneration(reference?: string): Promise<unknown>;
   runOriginality(reference?: string): Promise<unknown>;
   runVideoTranscription(reference?: string): Promise<unknown>;
@@ -55,6 +55,8 @@ export const videoIngestionWorkflow = (reference?: string) => runVideoIngestion(
 
 export const imageIngestionWorkflow = (reference?: string) => runImageIngestion(reference);
 
+export const imageGenerationWorkflow = (reference?: string) => runImageGeneration(reference);
+
 export async function videoProcessingWorkflow(reference?: string) {
   const transcription = await runVideoTranscription(reference);
   const analysis = await runVideoAnalysis(reference);
@@ -83,11 +85,34 @@ export async function dailyMarketingWorkflow() {
   const research = await runDailyResearch();
   const trends = await runTrendAnalysis();
   const plan = await runDailyPlan();
-  const generation = await runContentGeneration('daily-plan');
-  const originality = await runOriginality('daily-plan');
-  const images = await runImageGeneration('daily-plan');
-  const editorial = await runEditorialReview('daily-plan');
+  const generation = [];
+  const originality = [];
+  const images = [];
+  const editorial = [];
+  for (const contentId of plan.contentIds) {
+    const reference = `content:${contentId}`;
+    generation.push(await runContentGeneration(reference));
+    originality.push(await runOriginality(reference));
+    images.push(await runImageGeneration(reference));
+    editorial.push(await runEditorialReview(reference));
+  }
   return { research, trends, plan, generation, originality, images, editorial };
+}
+
+export async function campaignActivationWorkflow() {
+  const plan = await runDailyPlan();
+  const generation = [];
+  const originality = [];
+  const images = [];
+  const editorial = [];
+  for (const contentId of plan.contentIds) {
+    const reference = `content:${contentId}`;
+    generation.push(await runContentGeneration(reference));
+    originality.push(await runOriginality(reference));
+    images.push(await runImageGeneration(reference));
+    editorial.push(await runEditorialReview(reference));
+  }
+  return { plan, generation, originality, images, editorial };
 }
 
 export const editorialReviewWorkflow = (reference?: string) => runEditorialReview(reference);

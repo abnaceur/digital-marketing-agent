@@ -18,6 +18,7 @@ import { prisma } from '@1122/database';
 import { sha256File } from '@1122/media';
 import {
   createPostizClient,
+  createPostizReadClient,
   integrationIdsFromEnv,
   PostizSubmissionService,
   PrismaSubmissionRepository,
@@ -120,6 +121,7 @@ export function buildApp() {
   const codexRuntime = new CodexRuntime();
   const approvals = new ApprovalService(new PrismaApprovalRepository(prisma), approvalMode());
   const postizClient = createPostizClient();
+  const postizReadClient = createPostizReadClient();
   const postizIntegrationIds = integrationIdsFromEnv();
   const postizSubmission = new PostizSubmissionService(
     postizClient,
@@ -555,15 +557,22 @@ export function buildApp() {
       },
     });
     if (!plan) return null;
-    const generationFailedIds = plan.slots.flatMap((slot) => {
+    const retryableIds = plan.slots.flatMap((slot) => {
       const content = slot.content;
-      return content?.status === 'FAILED' && content.variants.length === 0 ? [content.id] : [];
+      if (!content) return [];
+      const missingMedia = content.variants.some(
+        (variant) =>
+          ['IMAGE', 'CAROUSEL'].includes(variant.format) && variant.mediaAssetIds.length === 0,
+      );
+      return (content.status === 'FAILED' && content.variants.length === 0) || missingMedia
+        ? [content.id]
+        : [];
     });
     const failures = await prisma.auditLog.findMany({
       where: {
         entityType: 'Content',
-        entityId: { in: generationFailedIds },
-        action: 'CONTENT_GENERATION_FAILED',
+        entityId: { in: retryableIds },
+        action: { in: ['CONTENT_GENERATION_FAILED', 'CONTENT_IMAGE_GENERATION_FAILED'] },
       },
       select: { entityId: true, action: true, metadata: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
@@ -992,18 +1001,23 @@ export function buildApp() {
   app.get('/api/settings/capabilities', async () => {
     const canDisableManualApproval =
       process.env.NODE_ENV !== 'production' && process.env.POSTIZ_SUBMISSION_ENABLED !== 'true';
+    const storedApprovalMode = await prisma.setting.findUnique({
+      where: { key: 'approval_mode' },
+      select: { value: true },
+    });
     return {
       canDisableManualApproval,
-      approvalMode: canDisableManualApproval ? approvalMode() : 'MANUAL',
+      approvalMode:
+        canDisableManualApproval && storedApprovalMode?.value === 'HYBRID' ? 'HYBRID' : 'MANUAL',
       reason: canDisableManualApproval
-        ? 'Manual approval may be relaxed only in a non-production dry run.'
+        ? 'Turn this on to require approval before submission, or off to submit automatically after all quality gates pass.'
         : 'Manual approval is required while production publishing is enabled.',
     };
   });
 
   app.get('/api/settings/channels/status', async () => {
     try {
-      const integrations = await postizClient.getIntegrations();
+      const integrations = await postizReadClient.getIntegrations();
       return platforms.map((platform) => {
         const identifiers = postizChannelIdentifiers[platform];
         const matches = integrations.filter(
@@ -1035,6 +1049,11 @@ export function buildApp() {
 
   app.post('/api/codex/login', async (_request, reply) => {
     return reply.code(202).send({ login: codexRuntime.startLogin() });
+  });
+
+  app.post('/api/codex/logout', async (_request, reply) => {
+    await codexRuntime.logout();
+    return reply.code(204).send();
   });
 
   app.post<{
@@ -1352,6 +1371,129 @@ export function buildApp() {
     },
   );
 
+  app.post<{ Params: { id: string } }>('/api/content/:id/retry-media', async (request, reply) => {
+    const content = await prisma.content.findUnique({
+      where: { id: request.params.id },
+      include: { variants: true },
+    });
+    if (!content) return reply.code(404).send({ error: 'Content was not found' });
+    const hasMissingMedia = content.variants.some(
+      (variant) =>
+        ['IMAGE', 'CAROUSEL'].includes(variant.format) && variant.mediaAssetIds.length === 0,
+    );
+    const failure = await prisma.auditLog.findFirst({
+      where: {
+        entityType: 'Content',
+        entityId: content.id,
+        action: 'CONTENT_IMAGE_GENERATION_FAILED',
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    if (!hasMissingMedia || !failure || !['DRAFT', 'MEDIA_GENERATING'].includes(content.status)) {
+      return reply.code(409).send({ error: 'Content has no retryable media failure' });
+    }
+    const workflowId = await startWorkflow(
+      'imageGenerationWorkflow',
+      [`content:${content.id}`],
+      `media-retry-${content.id}-${randomUUID()}`,
+    );
+    await prisma.auditLog.create({
+      data: {
+        actor: actor(request.headers),
+        action: 'CONTENT_IMAGE_RETRY_REQUESTED',
+        entityType: 'Content',
+        entityId: content.id,
+        before: { status: content.status, failedAt: failure.createdAt },
+        after: { status: content.status, workflowId },
+      },
+    });
+    return reply.code(202).send({ queued: true, contentId: content.id, workflowId });
+  });
+
+  app.post<{
+    Params: { id: string };
+    Body: { comment?: string; scope?: 'POST_ONLY' | 'GLOBAL_RULE' };
+  }>('/api/content/:id/regenerate-image', async (request, reply) => {
+    const comment = request.body?.comment?.trim();
+    const scope = request.body?.scope;
+    if (!comment || comment.length > 1_000) {
+      return reply.code(400).send({ error: 'Image feedback must contain 1 to 1,000 characters' });
+    }
+    if (!['POST_ONLY', 'GLOBAL_RULE'].includes(scope ?? '')) {
+      return reply.code(400).send({ error: 'Select post-only feedback or a global image rule' });
+    }
+    const content = await prisma.content.findUnique({
+      where: { id: request.params.id },
+      include: { variants: true },
+    });
+    if (!content) return reply.code(404).send({ error: 'Content was not found' });
+    if (content.status !== 'REVIEW') {
+      return reply.code(409).send({ error: 'Only content under review can regenerate its image' });
+    }
+    const imageVariants = content.variants.filter((variant) =>
+      ['IMAGE', 'CAROUSEL'].includes(variant.format),
+    );
+    if (!imageVariants.length) {
+      return reply.code(409).send({ error: 'This content has no image-based variants' });
+    }
+    const existingSetting =
+      scope === 'GLOBAL_RULE'
+        ? await prisma.setting.findUnique({ where: { key: 'image_generation_rules' } })
+        : null;
+    const existingRules = Array.isArray(existingSetting?.value)
+      ? existingSetting.value.filter((value): value is string => typeof value === 'string')
+      : [];
+    const nextRules = [...new Set([...existingRules, comment])];
+    await prisma.$transaction(async (tx) => {
+      if (scope === 'GLOBAL_RULE') {
+        await tx.setting.upsert({
+          where: { key: 'image_generation_rules' },
+          create: { key: 'image_generation_rules', value: nextRules },
+          update: { value: nextRules },
+        });
+      }
+      for (const variant of imageVariants) {
+        await tx.contentVariant.update({
+          where: { id: variant.id },
+          data: { mediaAssetIds: { set: [] } },
+        });
+      }
+      await tx.content.update({
+        where: { id: content.id },
+        data: { status: 'MEDIA_GENERATING', brandScore: null },
+      });
+      await tx.auditLog.create({
+        data: {
+          actor: actor(request.headers),
+          action: 'CONTENT_IMAGE_REGENERATION_REQUESTED',
+          entityType: 'Content',
+          entityId: content.id,
+          before: {
+            status: content.status,
+            mediaAssetIds: imageVariants.flatMap((variant) => variant.mediaAssetIds),
+          },
+          after: { status: 'MEDIA_GENERATING', scope },
+          metadata: { comment, scope },
+        },
+      });
+    });
+    try {
+      const workflowId = await startWorkflow(
+        'imageGenerationWorkflow',
+        [`content:${content.id}`],
+        `image-regenerate-${content.id}-${randomUUID()}`,
+      );
+      return reply.code(202).send({ queued: true, contentId: content.id, scope, workflowId });
+    } catch {
+      return reply.code(503).send({
+        error: 'The request was saved and will be picked up by the automatic media retry',
+        queued: false,
+        contentId: content.id,
+      });
+    }
+  });
+
   app.post<{ Params: { id: string } }>(
     '/api/content/:id/send-to-postiz',
     async (request, reply) => {
@@ -1530,7 +1672,53 @@ export function buildApp() {
       });
       return campaign;
     });
-    return updated;
+    const now = new Date();
+    const shouldRunNow =
+      updated.status === 'ACTIVE' &&
+      updated.startsAt <= now &&
+      updated.endsAt >= now &&
+      (before.status !== 'ACTIVE' || before.startsAt.getTime() !== updated.startsAt.getTime());
+    if (!shouldRunNow) return updated;
+    const workflowId = await startWorkflow(
+      'campaignActivationWorkflow',
+      [],
+      `campaign-activation-${updated.id}-${randomUUID()}`,
+    );
+    await prisma.auditLog.create({
+      data: {
+        actor: 'marketing-api',
+        action: 'CAMPAIGN_ACTIVATION_WORKFLOW_STARTED',
+        entityType: 'Campaign',
+        entityId: updated.id,
+        metadata: { workflowId },
+      },
+    });
+    return { ...updated, workflowId };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/campaigns/:id/run-now', async (request, reply) => {
+    const campaign = await prisma.campaign.findFirst({
+      where: { id: request.params.id, status: 'ACTIVE' },
+      select: { id: true, name: true },
+    });
+    if (!campaign) {
+      return reply.code(409).send({ error: 'Only an active campaign can be run now' });
+    }
+    const workflowId = await startWorkflow(
+      'campaignActivationWorkflow',
+      [],
+      `campaign-run-${campaign.id}-${randomUUID()}`,
+    );
+    await prisma.auditLog.create({
+      data: {
+        actor: actor(request.headers),
+        action: 'CAMPAIGN_RUN_REQUESTED',
+        entityType: 'Campaign',
+        entityId: campaign.id,
+        metadata: { workflowId },
+      },
+    });
+    return reply.code(202).send({ queued: true, campaignId: campaign.id, workflowId });
   });
 
   app.delete<{ Params: { id: string } }>('/api/campaigns/:id', async (request, reply) => {

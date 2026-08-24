@@ -71,6 +71,7 @@ export interface ContentGenerationInput {
   context: string;
   sources: ContentSource[];
   recentCaptions: string[];
+  regenerationFeedback?: string[];
 }
 
 export interface ModelUsage {

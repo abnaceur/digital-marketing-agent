@@ -61,6 +61,12 @@ interface AutomaticSubmissionRunnable {
   run(contentId?: string): Promise<{ approved: number; submitted: number; skipped: number }>;
 }
 
+interface AutomaticRegenerationRunnable {
+  prepare(
+    contentId?: string,
+  ): Promise<{ retry: boolean; attempt: number; reason: string; contentId?: string }>;
+}
+
 interface ResearchRunResult {
   retrieved: number;
   unique: number;
@@ -183,6 +189,7 @@ export interface MarketingActivityDependencies {
   imageGeneration: ContentTargetRunnable<ImageGenerationRunResult>;
   editorialReview: TargetedRunnable<EditorialRunResult>;
   automaticSubmission?: AutomaticSubmissionRunnable;
+  automaticRegeneration?: AutomaticRegenerationRunnable;
   postizSubmission: Runnable<PostizSubmissionRunResult>;
   metricsSync: Runnable<MetricsSyncRunResult>;
   performanceLearning: Runnable<PerformanceLearningRunResult>;
@@ -327,6 +334,14 @@ export function createMarketingActivities(
           `editorial:${String(result.passed)}:${String(result.rejected)}`,
         completionMetadata: (result) => ({ ...result }),
       });
+    },
+
+    async prepareAutomaticRegeneration(reference) {
+      const contentId = contentIdFromReference(reference);
+      if (!dependencies.automaticRegeneration) {
+        return { retry: false, attempt: 0, reason: 'AUTOMATIC_REGENERATION_NOT_APPLICABLE' };
+      }
+      return dependencies.automaticRegeneration.prepare(contentId);
     },
 
     async runPostizSubmission(reference) {
@@ -475,6 +490,51 @@ export const activities = createMarketingActivities({
         }
       }
       return { approved, submitted, skipped };
+    },
+  },
+  automaticRegeneration: {
+    async prepare(contentId?: string) {
+      const setting = await prisma.setting.findUnique({ where: { key: 'approval_mode' } });
+      if (setting?.value !== 'HYBRID') {
+        return { retry: false, attempt: 0, reason: 'MANUAL_REVIEW_ENABLED' };
+      }
+      const maximumAttempts = Math.max(
+        0,
+        Math.min(10, Number(process.env.AUTOMATIC_REGENERATION_MAX_ATTEMPTS ?? 3)),
+      );
+      const candidates = await prisma.content.findMany({
+        where: {
+          ...(contentId ? { id: contentId } : {}),
+          status: { in: ['REJECTED', 'FAILED'] },
+          riskLevel: { not: 'HIGH' },
+        },
+        select: { id: true, status: true },
+        orderBy: { updatedAt: 'asc' },
+        take: contentId ? 1 : 50,
+      });
+      let content: (typeof candidates)[number] | undefined;
+      let attempt = 0;
+      for (const candidate of candidates) {
+        const candidateAttempts = await prisma.contentRevision.count({
+          where: { contentId: candidate.id, createdBy: 'automatic-recovery' },
+        });
+        if (candidateAttempts < maximumAttempts) {
+          content = candidate;
+          attempt = candidateAttempts;
+          break;
+        }
+      }
+      if (!content) {
+        return { retry: false, attempt: 0, reason: 'CONTENT_PASSED_OR_NOT_RETRYABLE' };
+      }
+      const approvals = new ApprovalService(new PrismaApprovalRepository(), 'HYBRID');
+      await approvals.regenerate(content.id, 'automatic-recovery');
+      return {
+        retry: true,
+        attempt: attempt + 1,
+        reason: `RECOVERING_${content.status}`,
+        contentId: content.id,
+      };
     },
   },
   postizSubmission,

@@ -148,6 +148,30 @@ describe('content generation', () => {
     expect(stored).toHaveBeenCalledOnce();
   });
 
+  it('passes editorial feedback into regenerated model input', async () => {
+    const generate = vi.fn(async () => ({
+      content: generated(),
+      model: 'test-model',
+      responseId: 'response-2',
+      usage: { inputTokens: 100, outputTokens: 50, totalTokens: 150, cachedInputTokens: 0 },
+    }));
+    const repository: ContentGenerationRepository = {
+      loadDrafts: async () => [
+        draft({ regenerationFeedback: ['TOO_GENERIC', 'WRONG_1122_VOICE: Be more specific'] }),
+      ],
+      storeGeneration: async () => ({ contentId: 'content-1', variantCount: 3, claimCount: 1 }),
+      markFailed: vi.fn(async () => undefined),
+    };
+
+    await new ContentGenerationService({ generate }, repository, '1122 context').run();
+
+    expect(generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        regenerationFeedback: ['TOO_GENERIC', 'WRONG_1122_VOICE: Be more specific'],
+      }),
+    );
+  });
+
   it('rejects unknown claim sources and records a failed content item', async () => {
     const markFailed = vi.fn(async () => undefined);
     const repository: ContentGenerationRepository = {

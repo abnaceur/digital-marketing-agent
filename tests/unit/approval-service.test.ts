@@ -123,4 +123,14 @@ describe('approval service', () => {
     });
     expect(repository.regenerations).toBe(0);
   });
+
+  it('allows failed unpublished content to re-enter the generation pipeline', async () => {
+    const repository = new MemoryApprovalRepository({ ...passing, status: 'FAILED' });
+    const service = new ApprovalService(repository, 'HYBRID');
+
+    await expect(service.regenerate('content-1', 'automatic-recovery')).resolves.toEqual({
+      status: 'IDEA',
+    });
+    expect(repository.regenerations).toBe(1);
+  });
 });

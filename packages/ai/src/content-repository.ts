@@ -17,6 +17,11 @@ export class PrismaContentGenerationRepository implements ContentGenerationRepos
         variants: { none: {} },
       },
       include: {
+        reviews: {
+          include: { feedback: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
         dailyPlanSlots: {
           include: {
             dailyPlan: {
@@ -54,6 +59,13 @@ export class PrismaContentGenerationRepository implements ContentGenerationRepos
         ...(content.coverMode ? { coverMode: content.coverMode } : {}),
         sources: await loadSources(content.sourceReference ?? undefined),
         recentCaptions,
+        ...(content.reviews[0]?.feedback.length
+          ? {
+              regenerationFeedback: content.reviews[0].feedback.map((item) =>
+                item.note ? `${item.reason}: ${item.note}` : item.reason,
+              ),
+            }
+          : {}),
         ...(content.dailyPlanSlots[0]
           ? {
               suggestedScheduledAt: scheduledTimeForSlot(

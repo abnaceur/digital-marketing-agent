@@ -11,6 +11,12 @@ export interface MarketingActivities {
   runImageIngestion(reference?: string): Promise<unknown>;
   runImageGeneration(reference?: string): Promise<unknown>;
   runEditorialReview(reference?: string): Promise<unknown>;
+  prepareAutomaticRegeneration(reference?: string): Promise<{
+    retry: boolean;
+    attempt: number;
+    reason: string;
+    contentId?: string;
+  }>;
   runPostizSubmission(reference?: string): Promise<unknown>;
   runMetricsSync(): Promise<unknown>;
   runPerformanceLearning(): Promise<unknown>;
@@ -30,6 +36,7 @@ const {
   runImageIngestion,
   runImageGeneration,
   runEditorialReview,
+  prepareAutomaticRegeneration,
   runPostizSubmission,
   runMetricsSync,
   runPerformanceLearning,
@@ -40,6 +47,20 @@ const {
   startToCloseTimeout: '30 minutes',
   retry: { maximumAttempts: 5, initialInterval: '10 seconds', backoffCoefficient: 2 },
 });
+
+async function recoverRejectedContent(reference?: string) {
+  const attempts = [];
+  while (true) {
+    const recovery = await prepareAutomaticRegeneration(reference);
+    if (!recovery.retry) return { attempts, final: recovery };
+    const retryReference = `content:${recovery.contentId}`;
+    const generation = await runContentGeneration(retryReference);
+    const originality = await runOriginality(retryReference);
+    const images = await runImageGeneration(retryReference);
+    const editorial = await runEditorialReview(retryReference);
+    attempts.push({ recovery, generation, originality, images, editorial });
+  }
+}
 
 export async function dailyResearchWorkflow() {
   const research = await runDailyResearch();
@@ -78,7 +99,8 @@ export async function onDemandPostWorkflow(contentId: string) {
   const originality = await runOriginality(reference);
   const images = await runImageGeneration(reference);
   const editorial = await runEditorialReview(reference);
-  return { generation, originality, images, editorial };
+  const recovery = await recoverRejectedContent(reference);
+  return { generation, originality, images, editorial, recovery };
 }
 
 export async function dailyMarketingWorkflow() {
@@ -95,6 +117,7 @@ export async function dailyMarketingWorkflow() {
     originality.push(await runOriginality(reference));
     images.push(await runImageGeneration(reference));
     editorial.push(await runEditorialReview(reference));
+    editorial.push(await recoverRejectedContent(reference));
   }
   return { research, trends, plan, generation, originality, images, editorial };
 }
@@ -111,11 +134,16 @@ export async function campaignActivationWorkflow() {
     originality.push(await runOriginality(reference));
     images.push(await runImageGeneration(reference));
     editorial.push(await runEditorialReview(reference));
+    editorial.push(await recoverRejectedContent(reference));
   }
   return { plan, generation, originality, images, editorial };
 }
 
-export const editorialReviewWorkflow = (reference?: string) => runEditorialReview(reference);
+export async function editorialReviewWorkflow(reference?: string) {
+  const editorial = await runEditorialReview(reference);
+  const recovery = await recoverRejectedContent(reference);
+  return { editorial, recovery };
+}
 
 export const postizSubmissionWorkflow = (reference?: string) => runPostizSubmission(reference);
 

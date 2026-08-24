@@ -19,6 +19,7 @@ export interface ContentDraftRecord {
   coverMode?: 'NONE' | 'GENERATED';
   sources: ContentSource[];
   recentCaptions: string[];
+  regenerationFeedback?: string[];
   suggestedScheduledAt?: Date;
 }
 
@@ -145,5 +146,8 @@ function toGenerationInput(draft: ContentDraftRecord, context: string): ContentG
     context,
     sources: draft.sources,
     recentCaptions: draft.recentCaptions,
+    ...(draft.regenerationFeedback?.length
+      ? { regenerationFeedback: draft.regenerationFeedback }
+      : {}),
   };
 }

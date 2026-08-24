@@ -143,10 +143,10 @@ export class ApprovalService {
 
   async regenerate(contentId: string, actor: string): Promise<unknown> {
     const candidate = await this.requireCandidate(contentId);
-    if (!['REVIEW', 'REJECTED'].includes(candidate.status)) {
+    if (!['REVIEW', 'REJECTED', 'FAILED'].includes(candidate.status)) {
       throw new ApprovalPolicyError(
         'INVALID_STATE',
-        'Only REVIEW or REJECTED content can be regenerated',
+        'Only REVIEW, REJECTED, or FAILED content can be regenerated',
       );
     }
     if (candidate.hasPublications) {

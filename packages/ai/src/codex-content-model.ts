@@ -96,12 +96,16 @@ function buildInput(input: ContentGenerationInput): string {
       },
       sources: input.sources,
       recentCaptionsToAvoidRepeating: input.recentCaptions,
+      regenerationFeedback: input.regenerationFeedback ?? [],
       constraints: [
         'Return exactly one variant for every requested platform and no others.',
         'Use only source IDs supplied in sources.',
         'Use an empty claims array if no external claim is necessary.',
         'Hashtags must begin with #, contain only letters, numbers, or underscores, and include no spaces or hyphens; keep them sparse.',
         'Use empty strings for optional copy fields that are unnecessary.',
+        ...(input.regenerationFeedback?.length
+          ? ['This is a regeneration. Correct every issue listed in regenerationFeedback.']
+          : []),
         ...(input.coverMode === 'GENERATED'
           ? ['The user requested cover images. Every platform variant must use the IMAGE format.']
           : input.coverMode === 'NONE'

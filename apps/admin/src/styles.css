@@ -4520,6 +4520,53 @@ textarea:focus-visible {
   color: #8fb5ff;
 }
 
+.postiz-review-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  border: 1px solid rgba(244, 190, 88, 0.32);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  color: #f5d58a;
+  background: rgba(230, 170, 45, 0.09);
+}
+
+.postiz-review-notice.ready {
+  border-color: rgba(69, 211, 154, 0.3);
+  color: #8be3bd;
+  background: rgba(40, 178, 123, 0.08);
+}
+
+.postiz-review-notice > svg,
+.postiz-review-notice button svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+
+.postiz-review-notice > div {
+  display: grid;
+  flex: 1;
+  gap: 0.2rem;
+}
+
+.postiz-review-notice b {
+  color: currentColor;
+  font-size: 0.78rem;
+}
+
+.postiz-review-notice span {
+  color: #aeb8c7;
+  font-size: 0.7rem;
+}
+
+.postiz-review-notice button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+
 .image-global-warning,
 .image-regeneration-status {
   display: flex;

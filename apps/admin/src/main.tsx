@@ -2886,6 +2886,11 @@ function ReviewQueue({
   );
   const [requestStatus, setRequestStatus] = useState('');
   const [selectedPost, setSelectedPost] = useState<JsonRecord | null>(null);
+  const [postizStatus, setPostizStatus] = useState<{
+    loading: boolean;
+    connected: boolean;
+    instagramCount: number;
+  }>({ loading: true, connected: false, instagramCount: 0 });
 
   useEffect(() => {
     let active = true;
@@ -2904,6 +2909,30 @@ function ReviewQueue({
     return () => {
       active = false;
     };
+  }, [mutate]);
+  const checkPostiz = useCallback(async () => {
+    setPostizStatus((current) => ({ ...current, loading: true }));
+    try {
+      const result = await mutate('/api/live-posting/options');
+      const integrations =
+        isRecord(result) && Array.isArray(result.integrations)
+          ? result.integrations.filter(isRecord)
+          : [];
+      setPostizStatus({
+        loading: false,
+        connected: isRecord(result) && result.postizConnected === true,
+        instagramCount: integrations.filter((item) =>
+          ['instagram', 'instagram-standalone'].includes(String(item.identifier ?? '')),
+        ).length,
+      });
+    } catch {
+      setPostizStatus({ loading: false, connected: false, instagramCount: 0 });
+    }
+  }, [mutate]);
+  useEffect(() => {
+    void checkPostiz();
+    const timer = window.setInterval(() => void checkPostiz(), 60_000);
+    return () => window.clearInterval(timer);
   }, [mutate]);
   const action = async (id: string, name: string, body?: unknown) => {
     await mutate(`/api/content/${id}/${name}`, {
@@ -2959,6 +2988,38 @@ function ReviewQueue({
   };
   return (
     <section className="stack">
+      <div
+        className={`postiz-review-notice ${postizStatus.connected && postizStatus.instagramCount === 1 ? 'ready' : 'blocked'}`}
+        role={postizStatus.connected && postizStatus.instagramCount === 1 ? 'status' : 'alert'}
+        aria-live="polite"
+      >
+        <Icon
+          name={postizStatus.connected && postizStatus.instagramCount === 1 ? 'check' : 'alert'}
+        />
+        <div>
+          <b>
+            {postizStatus.loading
+              ? 'Checking Postiz publishing…'
+              : !postizStatus.connected
+                ? 'Postiz publishing is unavailable'
+                : postizStatus.instagramCount !== 1
+                  ? 'Instagram destination needs attention'
+                  : 'Postiz and Instagram are ready'}
+          </b>
+          <span>
+            {postizStatus.loading
+              ? 'Approval remains protected while the connection is tested.'
+              : !postizStatus.connected
+                ? 'Approval and submission are blocked. Check Postiz before approving content.'
+                : postizStatus.instagramCount !== 1
+                  ? `Expected one enabled Instagram destination; found ${postizStatus.instagramCount}.`
+                  : 'One enabled Instagram destination was detected. Approval can submit safely.'}
+          </span>
+        </div>
+        <button type="button" onClick={() => void checkPostiz()} disabled={postizStatus.loading}>
+          <Icon name="refresh" /> Test again
+        </button>
+      </div>
       <form
         className="campaign-form on-demand-form"
         onSubmit={(event) => void createOnDemand(event)}

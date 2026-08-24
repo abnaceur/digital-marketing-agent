@@ -51,11 +51,13 @@ export async function verifyPublicationReadiness(
 
   let integrations: PostizIntegration[] = [];
   let postizConnected = false;
+  let integrationsAvailable = false;
   if (dependencies.publishingEnabled) {
     try {
       postizConnected = await dependencies.client.isConnected();
       if (!postizConnected) blockers.add('POSTIZ_NOT_CONNECTED');
       integrations = await dependencies.client.getIntegrations();
+      integrationsAvailable = true;
     } catch {
       blockers.add('POSTIZ_UNAVAILABLE');
     }
@@ -71,7 +73,7 @@ export async function verifyPublicationReadiness(
       dryRun: false,
       integrationIds: dependencies.integrationIds,
     });
-    if (dependencies.publishingEnabled && !integration) {
+    if (dependencies.publishingEnabled && integrationsAvailable && !integration) {
       channelBlockers.push(`MISSING_OR_AMBIGUOUS_${variant.platform}_INTEGRATION`);
     }
     if (variant.scheduledAt && variant.scheduledAt.getTime() <= now.getTime() + 5 * 60_000) {

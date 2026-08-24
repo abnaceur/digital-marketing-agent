@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DryRunPostizClient } from '../../packages/postiz-client/src/dry-run-client.js';
 import { verifyPublicationReadiness } from '../../apps/api/src/publication-readiness.js';
+import type { PostizClient } from '../../packages/postiz-client/src/types.js';
 
 const content = {
   id: 'content-1',
@@ -74,5 +75,24 @@ describe('publication readiness', () => {
         'MEDIA_NOT_ACCESSIBLE_media-1',
       ]),
     );
+  });
+
+  it('reports an unavailable Postiz service without falsely reporting missing integrations', async () => {
+    const unavailableClient = {
+      isConnected: async () => {
+        throw new Error('Postiz returned 502');
+      },
+    } as unknown as PostizClient;
+    const result = await verifyPublicationReadiness(content, {
+      client: unavailableClient,
+      publishingEnabled: true,
+      integrationIds: {},
+      mediaAssets: [{ id: 'media-1', path: '/app/generated/image.png' }],
+      fileAccessible: async () => true,
+    });
+
+    expect(result.ready).toBe(false);
+    expect(result.blockers).toContain('POSTIZ_UNAVAILABLE');
+    expect(result.blockers.some((blocker) => blocker.includes('MISSING_OR_AMBIGUOUS'))).toBe(false);
   });
 });

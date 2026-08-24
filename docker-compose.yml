@@ -199,7 +199,7 @@ services:
           'CMD',
           'node',
           '-e',
-          "const r=require('http').get('http://localhost:5000/',res=>process.exit(res.statusCode<500?0:1));r.on('error',()=>process.exit(1));r.setTimeout(4000,()=>{r.destroy();process.exit(1)})",
+          "const h=require('http');const check=(url)=>new Promise((ok,no)=>{const r=h.get(url,res=>{res.resume();res.statusCode<500?ok():no()});r.on('error',no);r.setTimeout(4000,()=>{r.destroy();no()})});Promise.all([check('http://127.0.0.1:3000/public/v1/is-connected'),check('http://127.0.0.1:4200/')]).then(()=>process.exit(0),()=>process.exit(1))",
         ]
       interval: 30s
       timeout: 10s

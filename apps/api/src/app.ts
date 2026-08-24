@@ -1006,19 +1006,15 @@ export function buildApp() {
   );
 
   app.get('/api/settings/capabilities', async () => {
-    const canDisableManualApproval =
-      process.env.NODE_ENV !== 'production' && process.env.POSTIZ_SUBMISSION_ENABLED !== 'true';
     const storedApprovalMode = await prisma.setting.findUnique({
       where: { key: 'approval_mode' },
       select: { value: true },
     });
     return {
-      canDisableManualApproval,
-      approvalMode:
-        canDisableManualApproval && storedApprovalMode?.value === 'HYBRID' ? 'HYBRID' : 'MANUAL',
-      reason: canDisableManualApproval
-        ? 'Turn this on to require approval before submission, or off to submit automatically after all quality gates pass.'
-        : 'Manual approval is required while production publishing is enabled.',
+      canDisableManualApproval: true,
+      approvalMode: storedApprovalMode?.value === 'HYBRID' ? 'HYBRID' : 'MANUAL',
+      reason:
+        'Turn this on to require approval before submission, or off to submit low-risk content automatically after every quality gate passes. High-risk content always requires review.',
     };
   });
 
@@ -1182,9 +1178,10 @@ export function buildApp() {
   });
 
   app.get('/api/live-posting/options', async () => {
-    const [pillarSetting, channelSetting, postizState] = await Promise.all([
+    const [pillarSetting, channelSetting, approvalSetting, postizState] = await Promise.all([
       prisma.setting.findUnique({ where: { key: 'content_pillars' }, select: { value: true } }),
       prisma.setting.findUnique({ where: { key: 'content_channels' }, select: { value: true } }),
+      prisma.setting.findUnique({ where: { key: 'approval_mode' }, select: { value: true } }),
       (async () => {
         if (!process.env.POSTIZ_URL || !process.env.POSTIZ_API_KEY) {
           return {
@@ -1212,7 +1209,7 @@ export function buildApp() {
     return {
       pillars: pillarSetting?.value ?? null,
       platforms: configuredPlatforms,
-      approvalMode: 'MANUAL',
+      approvalMode: approvalSetting?.value === 'HYBRID' ? 'HYBRID' : 'MANUAL',
       submissionEnabled: process.env.POSTIZ_SUBMISSION_ENABLED === 'true',
       postizConnected: postizState.connected,
       integrations: postizState.integrations,
@@ -1819,15 +1816,6 @@ export function buildApp() {
       }
       if (!request.body || request.body.value === undefined) {
         return reply.code(400).send({ error: 'A setting value is required' });
-      }
-      if (
-        request.params.key === 'approval_mode' &&
-        request.body.value !== 'MANUAL' &&
-        (process.env.NODE_ENV === 'production' || process.env.POSTIZ_SUBMISSION_ENABLED === 'true')
-      ) {
-        return reply.code(409).send({
-          error: 'Manual approval cannot be disabled while production publishing is enabled',
-        });
       }
       let value: unknown;
       try {

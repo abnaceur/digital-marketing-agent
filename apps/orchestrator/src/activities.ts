@@ -451,10 +451,7 @@ export const activities = createMarketingActivities({
     async run(contentId?: string) {
       const setting = await prisma.setting.findUnique({ where: { key: 'approval_mode' } });
       const configuredMode = setting?.value === 'HYBRID' ? 'HYBRID' : 'MANUAL';
-      const automationAllowed =
-        configuredMode === 'HYBRID' &&
-        process.env.NODE_ENV !== 'production' &&
-        process.env.POSTIZ_SUBMISSION_ENABLED !== 'true';
+      const automationAllowed = configuredMode === 'HYBRID';
       if (!automationAllowed) return { approved: 0, submitted: 0, skipped: 0 };
 
       const candidates = await prisma.content.findMany({

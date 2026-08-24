@@ -4377,7 +4377,7 @@ function Settings({
                   {canDisableApproval
                     ? approvalRequired
                       ? 'Approved content must be submitted by a person'
-                      : 'Content that passes every quality gate is submitted automatically'
+                      : 'Low-risk content that passes every quality gate is submitted automatically'
                     : 'Locked by production policy'}
                 </small>
               </span>

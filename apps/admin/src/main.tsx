@@ -23,6 +23,7 @@ const pages = [
   ['Research', '/api/research'],
   ['Trends', '/api/trends'],
   ['Ideas', '/api/ideas'],
+  ['Live Posting', '/api/live-posting/options'],
   ['Content Review', '/api/review'],
   ['Video Library', '/api/videos'],
   ['Video Inbox', '/api/video-inbox'],
@@ -39,6 +40,7 @@ const pageDescriptions: Record<PageName, string> = {
   Research: 'Verified signals and sources worth paying attention to.',
   Trends: 'Relevant developments scored for the 1122 point of view.',
   Ideas: 'Content opportunities moving through the production pipeline.',
+  'Live Posting': 'Create, validate, approve, and send a post to selected channels now.',
   'Content Review': 'Review evidence, quality, and risk before anything moves forward.',
   'Video Library': 'Authentic 1122 footage and its strongest reusable moments.',
   'Video Inbox': 'New source media waiting to be checked and processed.',
@@ -55,6 +57,7 @@ const pageIcons: Record<PageName, IconName> = {
   Research: 'radar',
   Trends: 'spark',
   Ideas: 'brain',
+  'Live Posting': 'send',
   'Content Review': 'shield',
   'Video Library': 'camera',
   'Video Inbox': 'inbox',
@@ -643,6 +646,7 @@ function PageContent({
         reload={reload}
       />
     );
+  if (page === 'Live Posting') return <LivePosting data={data} mutate={mutate} />;
   if (page === 'Content Review') return <ReviewQueue data={data} mutate={mutate} reload={reload} />;
   if (page === 'Video Library') return <VideoLibrary data={data} mutate={mutate} reload={reload} />;
   if (page === 'Video Inbox') return <VideoInbox data={data} mutate={mutate} reload={reload} />;
@@ -2515,6 +2519,352 @@ function CollectionToolbar({
       </div>
     </div>
   );
+}
+
+function LivePosting({
+  data,
+  mutate,
+}: {
+  data: unknown;
+  mutate: (path: string, init?: RequestInit) => Promise<unknown>;
+}) {
+  const options = isRecord(data) ? data : {};
+  const pillars = normalizePillars(options.pillars).filter((item) => item.enabled);
+  const availablePlatforms = Array.isArray(options.platforms)
+    ? options.platforms.filter((item): item is ChannelPlatform =>
+        channelOptions.some((channel) => channel.id === item),
+      )
+    : [];
+  const submissionEnabled = options.submissionEnabled === true;
+  const postizConnected = options.postizConnected === true;
+  const integrations = Array.isArray(options.integrations)
+    ? options.integrations.filter(isRecord)
+    : [];
+  const [coreIdea, setCoreIdea] = useState('');
+  const [objective, setObjective] = useState('Share a timely, useful 1122 point of view');
+  const [pillar, setPillar] = useState(pillars[0]?.id ?? '1122');
+  const [coverMode, setCoverMode] = useState<'NONE' | 'GENERATED'>('GENERATED');
+  const [selectedPlatforms, setSelectedPlatforms] = useState<ChannelPlatform[]>([]);
+  const [contentId, setContentId] = useState('');
+  const [content, setContent] = useState<JsonRecord | null>(null);
+  const [requestStatus, setRequestStatus] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [readiness, setReadiness] = useState<JsonRecord | null>(null);
+  const effectivePlatforms = selectedPlatforms.filter(
+    (platform) => coverMode === 'GENERATED' || platform !== 'INSTAGRAM',
+  );
+
+  useEffect(() => {
+    if (!availablePlatforms.length || selectedPlatforms.length) return;
+    setSelectedPlatforms(availablePlatforms);
+  }, [availablePlatforms.join('|')]);
+
+  useEffect(() => {
+    if (!contentId) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const next = await mutate(`/api/ideas/${encodeURIComponent(contentId)}`);
+        if (active && isRecord(next)) {
+          setContent(next);
+          if (String(next.status ?? '') === 'REVIEW') {
+            const ready = await mutate(
+              `/api/content/${encodeURIComponent(contentId)}/publication-readiness`,
+            );
+            if (active && isRecord(ready)) setReadiness(ready);
+          }
+        }
+      } catch (error) {
+        if (active) setRequestStatus(error instanceof Error ? error.message : 'Could not refresh');
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 5_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [contentId, mutate]);
+
+  const togglePlatform = (platform: ChannelPlatform) => {
+    setSelectedPlatforms((current) =>
+      current.includes(platform)
+        ? current.filter((item) => item !== platform)
+        : [...current, platform],
+    );
+  };
+
+  const generate = async (event: FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setContent(null);
+    setReadiness(null);
+    setRequestStatus('Generating copy, media, and independent review…');
+    try {
+      const result = await mutate('/api/content/on-demand', {
+        method: 'POST',
+        body: JSON.stringify({
+          coreIdea,
+          objective,
+          pillar,
+          coverMode,
+          targetPlatforms: effectivePlatforms,
+          publicationIntent: 'IMMEDIATE_AFTER_APPROVAL',
+        }),
+      });
+      const id = isRecord(result) ? String(result.contentId ?? '') : '';
+      setContentId(id);
+      setRequestStatus('Generation started. This page will update as each quality gate finishes.');
+    } catch (error) {
+      setRequestStatus(error instanceof Error ? error.message : 'Could not start live post');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const approveAndPost = async () => {
+    if (!contentId) return;
+    setSubmitting(true);
+    setRequestStatus('Approving and sending to Postiz now…');
+    try {
+      const result = await mutate(
+        `/api/content/${encodeURIComponent(contentId)}/approve-and-send`,
+        {
+          method: 'POST',
+        },
+      );
+      const submission = isRecord(result) && isRecord(result.submission) ? result.submission : {};
+      const sent = Number(submission.submitted ?? 0);
+      const pending = Number(submission.pending ?? 0);
+      setRequestStatus(
+        pending > 0
+          ? 'Approved and safely queued as POSTIZ_PENDING. Postiz will be retried without regenerating the post.'
+          : `Approved and submitted to Postiz${sent ? ` for ${sent} channel${sent === 1 ? '' : 's'}` : ''}.`,
+      );
+      const next = await mutate(`/api/ideas/${encodeURIComponent(contentId)}`);
+      if (isRecord(next)) setContent(next);
+    } catch (error) {
+      setRequestStatus(error instanceof Error ? error.message : 'Could not publish this post');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const contentStatus = String(content?.status ?? '');
+  const variants = Array.isArray(content?.variants) ? content.variants.filter(isRecord) : [];
+  const readinessBlockers = Array.isArray(readiness?.blockers)
+    ? readiness.blockers.map((item) => humanize(String(item)))
+    : [];
+  const readyToPublish = readiness?.ready === true;
+  return (
+    <section className="live-posting-layout">
+      <div className="live-flow" aria-label="Live publishing workflow">
+        {['Create', 'Validate', 'Approve', 'Postiz'].map((step, index) => (
+          <span className={index === 0 || content ? 'active' : ''} key={step}>
+            <i>{index + 1}</i>
+            {step}
+          </span>
+        ))}
+      </div>
+      <form className="live-posting-form" onSubmit={(event) => void generate(event)}>
+        <div className="form-heading">
+          <div>
+            <span className="eyebrow">Create for now</span>
+            <h2>Prepare a live post</h2>
+            <p>
+              Select exactly where it should go. Nothing publishes before validation and your
+              approval.
+            </p>
+          </div>
+          <span
+            className={`live-mode-badge ${submissionEnabled && postizConnected ? 'enabled' : ''}`}
+          >
+            {submissionEnabled && postizConnected ? 'Postiz connected' : 'Postiz setup needed'}
+          </span>
+        </div>
+        <label>
+          <span>Content idea</span>
+          <textarea
+            required
+            minLength={40}
+            maxLength={2000}
+            value={coreIdea}
+            onChange={(event) => setCoreIdea(event.target.value)}
+            placeholder="What does 1122 have something meaningful and timely to say?"
+          />
+          <small>{coreIdea.length}/2,000 · Minimum 40 characters</small>
+        </label>
+        <div className="form-grid">
+          <label>
+            <span>Objective</span>
+            <input
+              maxLength={500}
+              value={objective}
+              onChange={(event) => setObjective(event.target.value)}
+            />
+          </label>
+          <label>
+            <span>Content pillar</span>
+            <select value={pillar} onChange={(event) => setPillar(event.target.value)}>
+              {pillars.map((item) => (
+                <option value={item.id} key={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Cover image</span>
+            <select
+              value={coverMode}
+              onChange={(event) =>
+                setCoverMode(event.target.value === 'NONE' ? 'NONE' : 'GENERATED')
+              }
+            >
+              <option value="GENERATED">Generate branded cover</option>
+              <option value="NONE">Text only</option>
+            </select>
+          </label>
+        </div>
+        <fieldset className="live-channel-fieldset">
+          <legend>
+            Publish to <small>{effectivePlatforms.length} selected</small>
+          </legend>
+          <div className="live-channel-grid">
+            {availablePlatforms.map((platform) => {
+              const channel = channelOptions.find((item) => item.id === platform)!;
+              const disabled = coverMode === 'NONE' && platform === 'INSTAGRAM';
+              return (
+                <label
+                  className={selectedPlatforms.includes(platform) && !disabled ? 'selected' : ''}
+                  key={platform}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedPlatforms.includes(platform) && !disabled}
+                    disabled={disabled}
+                    onChange={() => togglePlatform(platform)}
+                  />
+                  <span>{channel.short}</span>
+                  <b>{channel.label}</b>
+                  {disabled && <small>Cover required</small>}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div className="live-safety-note">
+          <Icon name="shield" />
+          <span>
+            <b>Manual approval is always required.</b> Quality gates run before Postiz receives
+            anything.
+          </span>
+        </div>
+        <button
+          className="primary live-generate-button"
+          type="submit"
+          disabled={submitting || coreIdea.trim().length < 40 || effectivePlatforms.length === 0}
+        >
+          <Icon name="spark" /> {submitting && !contentId ? 'Starting…' : 'Generate and validate'}
+        </button>
+      </form>
+
+      <aside className="live-posting-progress">
+        <div className="form-heading">
+          <div>
+            <span className="eyebrow">Validation and hand-off</span>
+            <h2>Post status</h2>
+          </div>
+          {contentStatus && <StatusBadge value={contentStatus} />}
+        </div>
+        {!content && (
+          <Empty
+            message="Your generated post and validation scores will appear here."
+            icon="send"
+          />
+        )}
+        {content && (
+          <>
+            <h3>{String(content.title ?? content.coreIdea ?? 'Generating post…')}</h3>
+            <ScoreRow item={content} />
+            <div className="live-stage-list">
+              {['Copy generated', 'Originality checked', 'Image prepared', 'Editorial review'].map(
+                (label, index) => (
+                  <span className={liveStageComplete(content, index) ? 'complete' : ''} key={label}>
+                    <Icon name={liveStageComplete(content, index) ? 'check' : 'pulse'} />
+                    {label}
+                  </span>
+                ),
+              )}
+            </div>
+            {variants.map((variant) => (
+              <article className="live-variant-preview" key={String(variant.id)}>
+                <b>{humanize(String(variant.platform))}</b>
+                <p>{String(variant.caption ?? 'Variant is being prepared…')}</p>
+              </article>
+            ))}
+            {contentStatus === 'REJECTED' && (
+              <div className="live-quality-block">
+                <Icon name="alert" />
+                <span>This draft did not pass every quality gate. It will not be published.</span>
+              </div>
+            )}
+            {contentStatus === 'REVIEW' && (
+              <>
+                <div className={`live-readiness ${readyToPublish ? 'ready' : ''}`}>
+                  <Icon name={readyToPublish ? 'check' : 'alert'} />
+                  <span>
+                    <b>
+                      {readyToPublish ? 'Ready for Postiz' : 'Publishing checks need attention'}
+                    </b>
+                    {readinessBlockers.length > 0 && <small>{readinessBlockers.join(' · ')}</small>}
+                  </span>
+                </div>
+                <button
+                  className="primary live-publish-button"
+                  type="button"
+                  disabled={submitting || !submissionEnabled || !postizConnected || !readyToPublish}
+                  onClick={() => void approveAndPost()}
+                >
+                  <Icon name="send" />{' '}
+                  {submitting
+                    ? 'Submitting…'
+                    : `Approve & submit ${variants.length || ''} ${variants.length === 1 ? 'post' : 'posts'}`}
+                </button>
+              </>
+            )}
+            {contentStatus === 'REVIEW' && (!submissionEnabled || !postizConnected) && (
+              <small className="live-disabled-note">
+                {!submissionEnabled
+                  ? 'Production submission is disabled. Set POSTIZ_SUBMISSION_ENABLED=true after the Postiz connection is verified.'
+                  : 'Postiz is not reachable or has no API credentials. Connect it in Settings before submitting.'}
+              </small>
+            )}
+          </>
+        )}
+        {requestStatus && (
+          <p className="image-regeneration-status working" role="status" aria-live="polite">
+            <Icon name="pulse" />
+            {requestStatus}
+          </p>
+        )}
+      </aside>
+      <footer className="live-connection-summary">
+        <span className={postizConnected ? 'online' : ''} />
+        <b>{postizConnected ? 'Postiz connection available' : 'Postiz connection unavailable'}</b>
+        <small>
+          {integrations.length} active destination{integrations.length === 1 ? '' : 's'} detected
+        </small>
+      </footer>
+    </section>
+  );
+}
+
+function liveStageComplete(content: JsonRecord, stage: number): boolean {
+  if (stage === 0) return Array.isArray(content.variants) && content.variants.length > 0;
+  if (stage === 1) return typeof content.originalityScore === 'number';
+  if (stage === 2) return content.coverMode === 'NONE' || content.brandScore === 100;
+  return Array.isArray(content.reviews) && content.reviews.length > 0;
 }
 
 function ReviewQueue({

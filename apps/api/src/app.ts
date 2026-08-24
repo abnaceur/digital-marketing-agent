@@ -458,7 +458,7 @@ export function buildApp() {
   app.get('/api/dashboard', async () => {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
-    const [ideas, ready, awaitingApproval, submitted, published, failed, videos] =
+    const [ideas, ready, awaitingApproval, submitted, published, failed, videos, targetSetting] =
       await Promise.all([
         prisma.content.count({ where: { createdAt: { gte: today } } }),
         prisma.content.count({ where: { status: 'APPROVED' } }),
@@ -467,9 +467,16 @@ export function buildApp() {
         prisma.postizPublication.count({ where: { status: 'PUBLISHED' } }),
         prisma.postizPublication.count({ where: { status: 'FAILED' } }),
         prisma.videoSource.count({ where: { discoveredAt: { gte: today } } }),
+        prisma.setting.findUnique({
+          where: { key: 'daily_content_target' },
+          select: { value: true },
+        }),
       ]);
+    const configuredTarget = Number(targetSetting?.value);
     return {
-      target: 3,
+      target: Number.isFinite(configuredTarget)
+        ? Math.min(8, Math.max(1, Math.round(configuredTarget)))
+        : 3,
       ideas,
       ready,
       awaitingApproval,
@@ -1062,6 +1069,8 @@ export function buildApp() {
       objective?: string;
       pillar?: string;
       coverMode?: 'NONE' | 'GENERATED';
+      targetPlatforms?: Platform[];
+      publicationIntent?: 'REVIEW' | 'IMMEDIATE_AFTER_APPROVAL';
     };
   }>('/api/content/on-demand', async (request, reply) => {
     const coreIdea = request.body?.coreIdea?.trim() ?? '';
@@ -1081,10 +1090,28 @@ export function buildApp() {
 
     const channelSetting = await prisma.setting.findUnique({ where: { key: 'content_channels' } });
     const configuredPlatforms = targetPlatformsForSource(channelSetting?.value, 'ORIGINAL');
+    const requestedPlatforms = request.body?.targetPlatforms;
+    if (
+      requestedPlatforms !== undefined &&
+      (!Array.isArray(requestedPlatforms) ||
+        requestedPlatforms.length === 0 ||
+        requestedPlatforms.some(
+          (platform, index) =>
+            !platforms.includes(platform) ||
+            !configuredPlatforms.includes(platform) ||
+            requestedPlatforms.indexOf(platform) !== index,
+        ))
+    ) {
+      return reply.code(400).send({ error: 'Select one or more configured standard channels' });
+    }
     const targetPlatforms =
-      coverMode === 'NONE'
+      requestedPlatforms ??
+      (coverMode === 'NONE'
         ? configuredPlatforms.filter((platform) => platform !== 'INSTAGRAM')
-        : configuredPlatforms;
+        : configuredPlatforms);
+    if (coverMode === 'NONE' && targetPlatforms.includes('INSTAGRAM')) {
+      return reply.code(400).send({ error: 'Instagram requires a generated cover image' });
+    }
     if (!targetPlatforms.length) {
       return reply.code(400).send({
         error: 'No-cover posts need at least one configured channel that supports text-only posts',
@@ -1122,6 +1149,7 @@ export function buildApp() {
             excludedPlatforms: configuredPlatforms.filter(
               (platform) => !targetPlatforms.includes(platform),
             ),
+            publicationIntent: request.body?.publicationIntent ?? 'REVIEW',
           },
         },
       });
@@ -1151,6 +1179,45 @@ export function buildApp() {
         contentId,
       });
     }
+  });
+
+  app.get('/api/live-posting/options', async () => {
+    const [pillarSetting, channelSetting, postizState] = await Promise.all([
+      prisma.setting.findUnique({ where: { key: 'content_pillars' }, select: { value: true } }),
+      prisma.setting.findUnique({ where: { key: 'content_channels' }, select: { value: true } }),
+      (async () => {
+        if (!process.env.POSTIZ_URL || !process.env.POSTIZ_API_KEY) {
+          return {
+            connected: false,
+            integrations: [] as Array<{ id: string; name: string; identifier: string }>,
+          };
+        }
+        try {
+          const connected = await postizReadClient.isConnected();
+          const integrations = connected
+            ? (await postizReadClient.getIntegrations())
+                .filter((item) => !item.disabled)
+                .map(({ id, name, identifier }) => ({ id, name, identifier }))
+            : [];
+          return { connected, integrations };
+        } catch {
+          return {
+            connected: false,
+            integrations: [] as Array<{ id: string; name: string; identifier: string }>,
+          };
+        }
+      })(),
+    ]);
+    const configuredPlatforms = targetPlatformsForSource(channelSetting?.value, 'ORIGINAL');
+    return {
+      pillars: pillarSetting?.value ?? null,
+      platforms: configuredPlatforms,
+      approvalMode: 'MANUAL',
+      submissionEnabled: process.env.POSTIZ_SUBMISSION_ENABLED === 'true',
+      postizConnected: postizState.connected,
+      integrations: postizState.integrations,
+      flow: ['GENERATE', 'VALIDATE', 'HUMAN_APPROVAL', 'POSTIZ_NOW'],
+    };
   });
 
   app.get<{ Params: { id: string } }>(

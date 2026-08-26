@@ -38,7 +38,7 @@ export const contentStates = [
 ] as const;
 export type ContentState = (typeof contentStates)[number];
 
-export type ApprovalMode = 'MANUAL' | 'HYBRID' | 'AUTONOMOUS';
+export type ApprovalMode = 'MANUAL' | 'AUTO_SAFE';
 export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 
 export interface QualityScores {

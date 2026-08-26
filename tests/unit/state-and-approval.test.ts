@@ -15,7 +15,19 @@ describe('content state and approval', () => {
     expect(evaluateApproval('MANUAL', 'LOW', passing, true).allowed).toBe(true);
   });
 
+  it('automatically approves only low-risk content in AUTO_SAFE mode', () => {
+    expect(evaluateApproval('AUTO_SAFE', 'LOW', passing).allowed).toBe(true);
+    expect(evaluateApproval('AUTO_SAFE', 'MEDIUM', passing)).toMatchObject({
+      allowed: false,
+      requiresHuman: true,
+    });
+    expect(evaluateApproval('AUTO_SAFE', 'MEDIUM', passing, true).allowed).toBe(true);
+    expect(evaluateApproval('AUTO_SAFE', 'HIGH', passing).allowed).toBe(false);
+  });
+
   it('always treats sensitive categories as high risk', () => {
     expect(isHighRiskTopic('A legal advice post about a competitor')).toBe(true);
+    expect(isHighRiskTopic('Applications open on September 1')).toBe(true);
+    expect(isHighRiskTopic('Scholarship eligibility details')).toBe(true);
   });
 });

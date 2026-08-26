@@ -16,7 +16,7 @@ Before producing content, read the relevant files in `context/`, `brand/`, activ
 - Never reveal, print, or store credentials in tracked files, logs, context, skills, or generated content.
 - Use the Postiz public API through `packages/postiz-client`; never write to the Postiz database.
 - Do not implement OAuth, token refresh, social adapters, or a competing publication scheduler.
-- Respect `APPROVAL_MODE`. V0.1 production publishing is `MANUAL` only.
+- Respect `APPROVAL_MODE`. Production supports `MANUAL` and controlled `AUTO_SAFE`; autonomy also requires the independent `AUTO_PUBLISH_ENABLED` kill switch.
 - High-risk content always requires human approval.
 - Quality is more important than quota. Record `SKIPPED_QUALITY_THRESHOLD` when fewer than three ideas pass.
 - Do not change brand rules or core marketing objectives autonomously.

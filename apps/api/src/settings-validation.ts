@@ -31,8 +31,8 @@ export function validateSettingValue(key: string, value: unknown): unknown {
   if (key === 'research_sources') return validateResearchSources(value);
   if (key === 'content_channels') return validateContentChannels(value);
   if (key === 'approval_mode') {
-    if (value !== 'MANUAL' && value !== 'HYBRID') {
-      throw new SettingValidationError('Approval mode must be MANUAL or HYBRID');
+    if (value !== 'MANUAL' && value !== 'AUTO_SAFE') {
+      throw new SettingValidationError('Approval mode must be MANUAL or AUTO_SAFE');
     }
     return value;
   }

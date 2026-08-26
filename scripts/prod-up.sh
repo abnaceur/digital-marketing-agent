@@ -45,7 +45,13 @@ for key in \
 done
 
 require_exact NODE_ENV production
-require_exact APPROVAL_MODE MANUAL
+if [[ ! "$(env_value APPROVAL_MODE)" =~ ^(MANUAL|AUTO_SAFE)$ ]]; then
+  echo "Production configuration: FAIL (APPROVAL_MODE must be MANUAL or AUTO_SAFE)"
+  exit 1
+fi
+if [[ "$(env_value APPROVAL_MODE)" == "AUTO_SAFE" ]]; then
+  require_exact AUTO_PUBLISH_ENABLED true
+fi
 require_exact AUTH_COOKIE_SECURE true
 require_exact POSTIZ_DISABLE_REGISTRATION true
 require_exact POSTIZ_MAIN_URL https://postiz.1122.academy

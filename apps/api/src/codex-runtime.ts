@@ -161,6 +161,8 @@ export class CodexRuntime {
 }
 
 export function loginDetails(output: string): { verificationUrl?: string; userCode?: string } {
+  // ANSI CSI escape sequences are intentionally stripped before parsing device-login output.
+  // eslint-disable-next-line no-control-regex
   const plain = output.replace(/\u001b\[[0-?]*[ -/]*[@-~]/gu, '');
   const verificationUrl = plain.match(/https:\/\/[^\s]+/u)?.[0]?.replace(/[),.;]+$/u, '');
   const userCode =

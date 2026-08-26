@@ -4,8 +4,11 @@ import type { PostizClient } from './types.js';
 
 export function createPostizClient(env: NodeJS.ProcessEnv = process.env): PostizClient {
   if (env.POSTIZ_SUBMISSION_ENABLED !== 'true') return new DryRunPostizClient();
-  if (env.APPROVAL_MODE !== 'MANUAL') {
-    throw new Error('V0.1 live submission requires APPROVAL_MODE=MANUAL');
+  if (env.APPROVAL_MODE !== 'MANUAL' && env.APPROVAL_MODE !== 'AUTO_SAFE') {
+    throw new Error('Live submission requires APPROVAL_MODE=MANUAL or AUTO_SAFE');
+  }
+  if (env.APPROVAL_MODE === 'AUTO_SAFE' && env.AUTO_PUBLISH_ENABLED !== 'true') {
+    throw new Error('AUTO_SAFE live submission requires AUTO_PUBLISH_ENABLED=true');
   }
   if (!env.POSTIZ_URL || !env.POSTIZ_API_KEY) {
     throw new Error('POSTIZ_URL and POSTIZ_API_KEY are required for live submission');

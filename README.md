@@ -19,7 +19,7 @@ The agent never writes to the Postiz database and never holds individual social-
 - Device-authenticated Codex content variants with durable JSONL run logs, claim provenance, human-voice checks, local originality memory, independent fact checking, and editorial review.
 - Immutable video/image inboxes with stable-copy detection, SHA-256 deduplication, FFprobe, timestamped transcription, complete-video analysis, clip scoring, FFmpeg derivatives, subtitles, and lineage.
 - AI underlying-image generation followed by deterministic official typography/logo composition. Export remains blocked until approved brand values and logo files exist.
-- Manual approval by default, structured feedback, revisions, risk classification, audit logs, idempotent Postiz submission, offline recovery, and traceable content-package JSON.
+- Manual approval by default, controlled `AUTO_SAFE` approval for low-risk content, structured feedback, revisions, risk classification, audit logs, idempotent Postiz submission, offline recovery, and traceable content-package JSON.
 - Raw and normalized Postiz metrics plus confidence/sample-aware learning that feeds bounded signals into later strategy.
 - Internal admin pages for dashboard, today, research, trends, ideas, review, video inbox/library, campaigns, memory, insights, agent runs, settings, and Postiz deep links.
 
@@ -45,7 +45,7 @@ Then:
 3. Set `POSTIZ_DISABLE_REGISTRATION=true`, recreate Postiz, configure provider OAuth apps, and connect the desired social accounts inside Postiz. For Meta's direct Instagram Login flow, set `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` from **Instagram > API setup**, then choose **Instagram (Standalone)** in Postiz; the Facebook-linked Instagram option uses the separate `FACEBOOK_APP_ID` and `FACEBOOK_APP_SECRET` values.
 4. Create a Postiz API key under Settings > Developers, put it in untracked `.env`, and run `pnpm postiz:test`.
 5. Review the imported 1122 brand values and canonical logo in `brand/`. Override `BRAND_LOGO_PATH` only when the team approves a replacement asset.
-6. Keep `POSTIZ_SUBMISSION_ENABLED=false` until dry-run output and review controls are verified. Production V0.1 uses `APPROVAL_MODE=MANUAL`.
+6. Keep `POSTIZ_SUBMISSION_ENABLED=false` until dry-run output and review controls are verified. Use `APPROVAL_MODE=MANUAL` by default. Controlled autonomy requires `APPROVAL_MODE=AUTO_SAFE`, `AUTO_PUBLISH_ENABLED=true`, and every automated gate to pass; medium/high-risk content remains manual.
 
 For video processing, place a timestamped transcript beside each source video as `<video-basename>.transcript.json`. The file must contain `language`, `text`, and ordered `segments` with `start`, `end`, `text`, and optional `speaker` fields. Codex CLI accepts image but not audio input, so the pipeline waits for this sidecar instead of using a direct transcription API.
 

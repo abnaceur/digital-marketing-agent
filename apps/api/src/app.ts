@@ -61,9 +61,9 @@ import {
   type AuthenticatedAdmin,
 } from './auth.js';
 
-function approvalMode(): 'MANUAL' | 'HYBRID' | 'AUTONOMOUS' {
+function approvalMode(): 'MANUAL' | 'AUTO_SAFE' {
   const value = process.env.APPROVAL_MODE;
-  return value === 'HYBRID' || value === 'AUTONOMOUS' ? value : 'MANUAL';
+  return value === 'AUTO_SAFE' ? value : 'MANUAL';
 }
 
 function actor(headers: Record<string, unknown>): string {
@@ -1012,7 +1012,7 @@ export function buildApp() {
     });
     return {
       canDisableManualApproval: true,
-      approvalMode: storedApprovalMode?.value === 'HYBRID' ? 'HYBRID' : 'MANUAL',
+      approvalMode: storedApprovalMode?.value === 'AUTO_SAFE' ? 'AUTO_SAFE' : 'MANUAL',
       reason:
         'Turn this on to require approval before submission, or off to submit low-risk content automatically after every quality gate passes. High-risk content always requires review.',
     };
@@ -1209,7 +1209,7 @@ export function buildApp() {
     return {
       pillars: pillarSetting?.value ?? null,
       platforms: configuredPlatforms,
-      approvalMode: approvalSetting?.value === 'HYBRID' ? 'HYBRID' : 'MANUAL',
+      approvalMode: approvalSetting?.value === 'AUTO_SAFE' ? 'AUTO_SAFE' : 'MANUAL',
       submissionEnabled: process.env.POSTIZ_SUBMISSION_ENABLED === 'true',
       postizConnected: postizState.connected,
       integrations: postizState.integrations,

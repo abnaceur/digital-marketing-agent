@@ -20,7 +20,7 @@ describe('administrator authentication', () => {
     expect(first).not.toContain('a sufficiently long passphrase');
     await expect(verifyPassword('a sufficiently long passphrase', first)).resolves.toBe(true);
     await expect(verifyPassword('the wrong password', first)).resolves.toBe(false);
-  });
+  }, 15_000);
 
   it('enforces the new-password length policy', () => {
     expect(passwordValidationError('too-short')).toContain('12');

@@ -465,8 +465,12 @@ export const activities = createMarketingActivities({
   automaticSubmission: {
     async run(contentId?: string) {
       const setting = await prisma.setting.findUnique({ where: { key: 'approval_mode' } });
-      const configuredMode = setting?.value === 'HYBRID' ? 'HYBRID' : 'MANUAL';
-      const automationAllowed = configuredMode === 'HYBRID';
+      const configuredMode = setting?.value === 'AUTO_SAFE' ? 'AUTO_SAFE' : 'MANUAL';
+      const automationAllowed =
+        configuredMode === 'AUTO_SAFE' &&
+        process.env.APPROVAL_MODE === 'AUTO_SAFE' &&
+        process.env.AUTO_PUBLISH_ENABLED === 'true' &&
+        process.env.POSTIZ_SUBMISSION_ENABLED === 'true';
       if (!automationAllowed) return { approved: 0, submitted: 0, skipped: 0 };
 
       const candidates = await prisma.content.findMany({
@@ -474,7 +478,7 @@ export const activities = createMarketingActivities({
         select: { id: true },
         orderBy: { createdAt: 'asc' },
       });
-      const approvals = new ApprovalService(new PrismaApprovalRepository(), 'HYBRID');
+      const approvals = new ApprovalService(new PrismaApprovalRepository(), 'AUTO_SAFE');
       let approved = 0;
       let submitted = 0;
       let skipped = 0;
@@ -536,7 +540,7 @@ export const activities = createMarketingActivities({
       if (!content) {
         return { retry: false, attempt: 0, reason: 'CONTENT_PASSED_OR_NOT_RETRYABLE' };
       }
-      const approvals = new ApprovalService(new PrismaApprovalRepository(), 'HYBRID');
+      const approvals = new ApprovalService(new PrismaApprovalRepository(), 'AUTO_SAFE');
       await approvals.regenerate(content.id, 'automatic-recovery');
       return {
         retry: true,

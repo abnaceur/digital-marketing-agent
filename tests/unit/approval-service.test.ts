@@ -72,7 +72,7 @@ describe('approval service', () => {
 
   it('never automatically approves high-risk content', async () => {
     const repository = new MemoryApprovalRepository({ ...passing, riskLevel: 'HIGH' });
-    const service = new ApprovalService(repository, 'AUTONOMOUS');
+    const service = new ApprovalService(repository, 'AUTO_SAFE');
 
     await expect(service.approve('content-1', 'agent', false)).rejects.toMatchObject({
       reasons: ['HUMAN_APPROVAL_REQUIRED'],
@@ -126,7 +126,7 @@ describe('approval service', () => {
 
   it('allows failed unpublished content to re-enter the generation pipeline', async () => {
     const repository = new MemoryApprovalRepository({ ...passing, status: 'FAILED' });
-    const service = new ApprovalService(repository, 'HYBRID');
+    const service = new ApprovalService(repository, 'AUTO_SAFE');
 
     await expect(service.regenerate('content-1', 'automatic-recovery')).resolves.toEqual({
       status: 'IDEA',

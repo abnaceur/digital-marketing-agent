@@ -20,14 +20,8 @@ export function evaluateApproval(
   if (scores.factConfidence < 95) reasons.push('FACT_CONFIDENCE_BELOW_95');
   if (scores.brand < 95) reasons.push('BRAND_BELOW_95');
 
-  const requiresHuman = mode === 'MANUAL' || risk === 'HIGH';
+  const requiresHuman = mode === 'MANUAL' || risk !== 'LOW';
   if (requiresHuman && !humanApproved) reasons.push('HUMAN_APPROVAL_REQUIRED');
-
-  if (mode === 'HYBRID' && !requiresHuman) {
-    if (scores.humanVoice < 90) reasons.push('HYBRID_HUMAN_VOICE_BELOW_90');
-    if (scores.editorial < 90) reasons.push('HYBRID_EDITORIAL_BELOW_90');
-    if (scores.originality < 80) reasons.push('HYBRID_ORIGINALITY_BELOW_80');
-  }
 
   return { allowed: reasons.length === 0, requiresHuman, reasons };
 }
@@ -46,6 +40,21 @@ export function isHighRiskTopic(text: string): boolean {
     'government policy',
     'sensitive event',
     'controversial claim',
+    'application date',
+    'application deadline',
+    'applications open',
+    'applications close',
+    'enrollment date',
+    'selection criteria',
+    'acceptance rate',
+    'scholarship',
+    'pricing',
+    'tuition',
+    'employment',
+    'job placement',
+    'eligibility',
+    'testimonial',
+    'partnership',
   ].some((term) => normalized.includes(term));
 }
 

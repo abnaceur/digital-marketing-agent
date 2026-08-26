@@ -302,7 +302,7 @@ describe('research content acceptance flow', () => {
       qualified: 1,
     });
 
-    const planning = await new DailyPlanService(state).run(now);
+    const planning = await new DailyPlanService(state, 65, 3).run(now);
     expect(planning.draft.slots.map((slot) => slot.candidate?.id)).toEqual([
       'research-candidate',
       'founder-video',

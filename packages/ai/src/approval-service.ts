@@ -77,7 +77,7 @@ function completeScores(scores: Partial<QualityScores>): QualityScores | null {
 export class ApprovalService {
   constructor(
     private readonly repository: ApprovalRepository,
-    private readonly mode: 'MANUAL' | 'HYBRID' | 'AUTONOMOUS',
+    private readonly mode: 'MANUAL' | 'AUTO_SAFE',
   ) {}
 
   async approve(contentId: string, actor: string, humanApproved = true): Promise<unknown> {

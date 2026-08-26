@@ -4125,7 +4125,7 @@ function Settings({
   useEffect(() => {
     setDailyTarget(normalizedDailyTarget(settings.daily_content_target));
     setThresholds(normalizeThresholds(settings.quality_thresholds));
-    setApprovalRequired(settings.approval_mode !== 'HYBRID');
+    setApprovalRequired(settings.approval_mode !== 'AUTO_SAFE');
     setPillars(normalizePillars(settings.content_pillars));
     setSources(normalizeSources(settings.research_sources));
     setChannels(normalizeContentChannels(settings.content_channels));
@@ -4365,7 +4365,7 @@ function Settings({
               onClick={() => {
                 const next = !approvalRequired;
                 setApprovalRequired(next);
-                void save('approval_mode', next ? 'MANUAL' : 'HYBRID');
+                void save('approval_mode', next ? 'MANUAL' : 'AUTO_SAFE');
               }}
             >
               <span className="choice-check">

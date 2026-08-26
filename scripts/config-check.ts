@@ -14,7 +14,12 @@ required('MARKETING_DATABASE_URL');
 required('ADMIN_API_TOKEN');
 await verifyCodexAuthentication();
 
-if (process.env.APPROVAL_MODE !== 'MANUAL') issues.push('APPROVAL_MODE must be MANUAL');
+if (!['MANUAL', 'AUTO_SAFE'].includes(process.env.APPROVAL_MODE ?? '')) {
+  issues.push('APPROVAL_MODE must be MANUAL or AUTO_SAFE');
+}
+if (process.env.APPROVAL_MODE === 'AUTO_SAFE' && process.env.AUTO_PUBLISH_ENABLED !== 'true') {
+  issues.push('AUTO_PUBLISH_ENABLED must be true when APPROVAL_MODE=AUTO_SAFE');
+}
 if (!['true', 'false'].includes(process.env.POSTIZ_SUBMISSION_ENABLED ?? '')) {
   issues.push('POSTIZ_SUBMISSION_ENABLED must be true or false');
 }

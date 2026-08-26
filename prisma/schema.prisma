@@ -98,8 +98,7 @@ enum PublicationStatus {
 
 enum ApprovalMode {
   MANUAL
-  HYBRID
-  AUTONOMOUS
+  AUTO_SAFE
 }
 
 enum AgentRunType {

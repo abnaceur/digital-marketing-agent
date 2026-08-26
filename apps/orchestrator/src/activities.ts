@@ -494,10 +494,6 @@ export const activities = createMarketingActivities({
   },
   automaticRegeneration: {
     async prepare(contentId?: string) {
-      const setting = await prisma.setting.findUnique({ where: { key: 'approval_mode' } });
-      if (setting?.value !== 'HYBRID') {
-        return { retry: false, attempt: 0, reason: 'MANUAL_REVIEW_ENABLED' };
-      }
       const maximumAttempts = Math.max(
         0,
         Math.min(10, Number(process.env.AUTOMATIC_REGENERATION_MAX_ATTEMPTS ?? 3)),
@@ -515,8 +511,21 @@ export const activities = createMarketingActivities({
       let content: (typeof candidates)[number] | undefined;
       let attempt = 0;
       for (const candidate of candidates) {
+        const latestRecoveryCycle = await prisma.contentRevision.findFirst({
+          where: {
+            contentId: candidate.id,
+            reason: 'REGENERATION_REQUESTED',
+            createdBy: { not: 'automatic-recovery' },
+          },
+          select: { createdAt: true },
+          orderBy: { createdAt: 'desc' },
+        });
         const candidateAttempts = await prisma.contentRevision.count({
-          where: { contentId: candidate.id, createdBy: 'automatic-recovery' },
+          where: {
+            contentId: candidate.id,
+            createdBy: 'automatic-recovery',
+            ...(latestRecoveryCycle ? { createdAt: { gt: latestRecoveryCycle.createdAt } } : {}),
+          },
         });
         if (candidateAttempts < maximumAttempts) {
           content = candidate;

@@ -48,36 +48,51 @@ export class PrismaContentGenerationRepository implements ContentGenerationRepos
     ).flatMap((variant) => (variant.caption ? [variant.caption] : []));
 
     return Promise.all(
-      contents.map(async (content) => ({
-        id: content.id,
-        coreIdea: content.coreIdea,
-        pillar: content.pillar === 'ONE_ONE_TWO_TWO' ? '1122' : content.pillar,
-        objective: content.objective,
-        sourceType: content.sourceType,
-        targetPlatforms: content.targetPlatforms,
-        ...(content.sourceReference ? { sourceReference: content.sourceReference } : {}),
-        ...(content.coverMode ? { coverMode: content.coverMode } : {}),
-        sources: await loadSources(content.sourceReference ?? undefined),
-        recentCaptions,
-        ...(content.reviews[0]?.feedback.length
-          ? {
-              regenerationFeedback: content.reviews[0].feedback.map((item) =>
-                item.note ? `${item.reason}: ${item.note}` : item.reason,
-              ),
-            }
-          : {}),
-        ...(content.dailyPlanSlots[0]
-          ? {
-              suggestedScheduledAt: scheduledTimeForSlot(
-                content.dailyPlanSlots[0].dailyPlan.planDate,
-                content.dailyPlanSlots[0].position,
-                process.env.MARKETING_TIMEZONE ?? 'Asia/Dubai',
-                content.dailyPlanSlots[0].dailyPlan.campaign?.postingTimes.join(',') ??
-                  process.env.DAILY_PUBLISHING_TIMES,
-              ),
-            }
-          : {}),
-      })),
+      contents.map(async (content) => {
+        const latestAutomatedRejection = await prisma.auditLog.findFirst({
+          where: {
+            entityType: 'Content',
+            entityId: content.id,
+            action: 'CONTENT_REJECTED',
+          },
+          select: { metadata: true },
+          orderBy: { createdAt: 'desc' },
+        });
+        const reviewFeedback = content.reviews[0]?.feedback.map((item) =>
+          item.note ? `${item.reason}: ${item.note}` : item.reason,
+        );
+        const rejectionFeedback = automatedRejectionFeedback(latestAutomatedRejection?.metadata);
+        const regenerationFeedback = reviewFeedback?.length
+          ? reviewFeedback
+          : rejectionFeedback
+            ? [rejectionFeedback]
+            : [];
+
+        return {
+          id: content.id,
+          coreIdea: content.coreIdea,
+          pillar: content.pillar === 'ONE_ONE_TWO_TWO' ? '1122' : content.pillar,
+          objective: content.objective,
+          sourceType: content.sourceType,
+          targetPlatforms: content.targetPlatforms,
+          ...(content.sourceReference ? { sourceReference: content.sourceReference } : {}),
+          ...(content.coverMode ? { coverMode: content.coverMode } : {}),
+          sources: await loadSources(content.sourceReference ?? undefined),
+          recentCaptions,
+          ...(regenerationFeedback.length ? { regenerationFeedback } : {}),
+          ...(content.dailyPlanSlots[0]
+            ? {
+                suggestedScheduledAt: scheduledTimeForSlot(
+                  content.dailyPlanSlots[0].dailyPlan.planDate,
+                  content.dailyPlanSlots[0].position,
+                  process.env.MARKETING_TIMEZONE ?? 'Asia/Dubai',
+                  content.dailyPlanSlots[0].dailyPlan.campaign?.postingTimes.join(',') ??
+                    process.env.DAILY_PUBLISHING_TIMES,
+                ),
+              }
+            : {}),
+        };
+      }),
     );
   }
 
@@ -210,6 +225,18 @@ export class PrismaContentGenerationRepository implements ContentGenerationRepos
       }),
     ]);
   }
+}
+
+function automatedRejectionFeedback(metadata: Prisma.JsonValue | null | undefined): string | null {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
+  const reason = typeof metadata.reason === 'string' ? metadata.reason : null;
+  if (!reason) return null;
+  const score = typeof metadata.score === 'number' ? ` (score ${metadata.score})` : '';
+  const closest =
+    typeof metadata.closestContentId === 'string'
+      ? `; avoid similarity to content ${metadata.closestContentId}`
+      : '';
+  return `${reason}${score}${closest}`;
 }
 
 async function loadSources(sourceReference?: string) {

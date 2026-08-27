@@ -101,6 +101,54 @@ function resolveAccessibleMediaPath(storedPath: string): string | null {
   return allowed ? candidate : null;
 }
 
+async function forceApproveContent(contentId: string, approvedBy: string, reason?: string) {
+  const content = await prisma.content.findUnique({
+    where: { id: contentId },
+    include: { variants: true },
+  });
+  if (!content) return null;
+  if (content.variants.length === 0) {
+    throw new ApprovalPolicyError(
+      'INVALID_STATE',
+      'Content must contain at least one platform variant before it can be force approved',
+    );
+  }
+  if (['POSTIZ_SUBMITTED', 'SCHEDULED', 'PUBLISHED'].includes(content.status)) {
+    throw new ApprovalPolicyError(
+      'INVALID_STATE',
+      'Content that has already been submitted, scheduled, or published cannot be force approved again',
+    );
+  }
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.content.update({
+      where: { id: contentId },
+      data: { status: 'APPROVED' },
+    });
+    await tx.auditLog.create({
+      data: {
+        actor: approvedBy,
+        action: 'CONTENT_FORCE_APPROVED',
+        entityType: 'Content',
+        entityId: contentId,
+        before: {
+          status: content.status,
+          humanVoiceScore: content.humanVoiceScore,
+          originalityScore: content.originalityScore,
+          brandScore: content.brandScore,
+          factConfidence: content.factConfidence,
+          editorialScore: content.editorialScore,
+        },
+        after: { status: updated.status },
+        metadata: {
+          override: true,
+          reason: reason?.trim().slice(0, 1_000) || 'Operator explicitly overrode quality gates',
+        },
+      },
+    });
+    return { contentId, status: updated.status, forced: true };
+  });
+}
+
 const postizChannelIdentifiers: Record<Platform, string[]> = {
   INSTAGRAM: ['instagram', 'instagram-standalone'],
   FACEBOOK: ['facebook'],
@@ -489,7 +537,7 @@ export function buildApp() {
 
   app.get('/api/review', async () => {
     const queue = await prisma.content.findMany({
-      where: { status: 'REVIEW' },
+      where: { status: { in: ['DRAFT', 'MEDIA_GENERATING', 'REVIEW', 'REJECTED', 'FAILED'] } },
       include: {
         variants: true,
         claims: { include: { sources: true } },
@@ -1300,6 +1348,26 @@ export function buildApp() {
 
   app.post<{
     Params: { id: string };
+    Body: { confirmation?: string; reason?: string };
+  }>('/api/content/:id/force-approve', async (request, reply) => {
+    if (request.body?.confirmation !== 'FORCE APPROVE') {
+      return reply.code(400).send({ error: 'Type FORCE APPROVE to confirm the override' });
+    }
+    try {
+      const result = await forceApproveContent(
+        request.params.id,
+        actor(request.headers),
+        request.body.reason,
+      );
+      if (!result) return reply.code(404).send({ error: 'Content was not found' });
+      return result;
+    } catch (error) {
+      return approvalError(error, reply);
+    }
+  });
+
+  app.post<{
+    Params: { id: string };
     Body: { reason?: string; note?: string };
   }>('/api/content/:id/reject', async (request, reply) => {
     if (
@@ -1603,6 +1671,48 @@ export function buildApp() {
         .send({ approved: true, readiness, submission });
     },
   );
+
+  app.post<{
+    Params: { id: string };
+    Body: { confirmation?: string; reason?: string };
+  }>('/api/content/:id/force-approve-and-send', async (request, reply) => {
+    if (request.body?.confirmation !== 'FORCE APPROVE & SUBMIT') {
+      return reply
+        .code(400)
+        .send({ error: 'Type FORCE APPROVE & SUBMIT to confirm the override' });
+    }
+    let approved;
+    try {
+      approved = await forceApproveContent(
+        request.params.id,
+        actor(request.headers),
+        request.body.reason,
+      );
+    } catch (error) {
+      return approvalError(error, reply);
+    }
+    if (!approved) return reply.code(404).send({ error: 'Content was not found' });
+    const submission = await postizSubmission.run(50, request.params.id);
+    await prisma.auditLog.create({
+      data: {
+        actor: actor(request.headers),
+        action: 'CONTENT_FORCE_SUBMISSION_REQUESTED',
+        entityType: 'Content',
+        entityId: request.params.id,
+        metadata: {
+          considered: submission.considered,
+          submitted: submission.submitted,
+          scheduled: submission.scheduled,
+          pending: submission.pending,
+          failed: submission.failed,
+          skipped: submission.skipped,
+        },
+      },
+    });
+    return reply
+      .code(submission.pending > 0 ? 202 : 200)
+      .send({ approved: true, forced: true, submission });
+  });
 
   app.post<{ Params: { id: string } }>('/api/content/:id/retry-postiz', async (request, reply) => {
     const content = await prisma.content.findUnique({

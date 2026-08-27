@@ -4333,6 +4333,21 @@ textarea:focus-visible {
   color: #fff;
   background: rgba(30, 107, 255, 0.2);
 }
+.review-card .actions .force-action {
+  border-color: rgba(224, 127, 72, 0.55);
+  color: #ffd2b8;
+  background: rgba(112, 50, 22, 0.24);
+}
+.review-card .actions .force-action:hover,
+.review-card .actions .force-action:focus-visible {
+  border-color: rgba(239, 146, 91, 0.9);
+  color: #fff;
+  background: rgba(142, 57, 22, 0.4);
+}
+.review-card .actions .force-submit {
+  border-color: rgba(202, 72, 72, 0.72);
+  background: rgba(116, 26, 26, 0.32);
+}
 
 .image-regeneration {
   margin-top: 1rem;

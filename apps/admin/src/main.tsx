@@ -2945,6 +2945,22 @@ function ReviewQueue({
     await mutate(`/api/content/${id}/approve-and-send`, { method: 'POST' });
     await reload();
   };
+  const forceAction = async (id: string, submit: boolean) => {
+    const phrase = submit ? 'FORCE APPROVE & SUBMIT' : 'FORCE APPROVE';
+    const confirmation = window.prompt(
+      submit
+        ? 'This bypasses quality and readiness gates, then sends the variants to Postiz. Scheduled variants keep their schedule; unscheduled variants become Postiz drafts. Type FORCE APPROVE & SUBMIT to continue.'
+        : 'This bypasses all quality and editorial gates. Type FORCE APPROVE to continue.',
+      '',
+    );
+    if (confirmation !== phrase) return;
+    const reason = window.prompt('Record the reason for this override.', 'Operator override') ?? '';
+    await mutate(`/api/content/${id}/${submit ? 'force-approve-and-send' : 'force-approve'}`, {
+      method: 'POST',
+      body: JSON.stringify({ confirmation, reason }),
+    });
+    await reload();
+  };
   const createOnDemand = async (event: FormEvent) => {
     event.preventDefault();
     setRequestStatus('Starting generation…');
@@ -3129,6 +3145,18 @@ function ReviewQueue({
             </button>
             <button onClick={() => void approveAndSend(String(item.id))}>
               <Icon name="send" /> Approve &amp; submit
+            </button>
+            <button
+              className="force-action"
+              onClick={() => void forceAction(String(item.id), false)}
+            >
+              <Icon name="alert" /> Force approve
+            </button>
+            <button
+              className="force-action force-submit"
+              onClick={() => void forceAction(String(item.id), true)}
+            >
+              <Icon name="send" /> Force approve &amp; submit
             </button>
           </div>
           <ImageRegenerationControls contentId={String(item.id)} mutate={mutate} reload={reload} />

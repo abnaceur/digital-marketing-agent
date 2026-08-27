@@ -261,7 +261,7 @@ services:
           "fetch('http://localhost:4100/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
       interval: 15s
-      timeout: 5s
+      timeout: 15s
       retries: 5
     networks: [marketing-public, marketing-internal]
     mem_limit: 512m
@@ -316,7 +316,7 @@ services:
           "const s=require('net').connect(7233,'temporal',()=>{s.end();process.exit(0)});s.setTimeout(3000,()=>process.exit(1));s.on('error',()=>process.exit(1))",
         ]
       interval: 20s
-      timeout: 5s
+      timeout: 15s
       retries: 5
     networks: [marketing-public, marketing-internal]
     mem_limit: 768m
@@ -342,7 +342,7 @@ services:
           "fetch('http://localhost:4101').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
       interval: 20s
-      timeout: 5s
+      timeout: 15s
       retries: 5
     networks: [marketing-public]
     mem_limit: 192m

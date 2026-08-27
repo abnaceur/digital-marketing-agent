@@ -12,7 +12,7 @@ The Postiz image and FFmpeg toolchain are version-pinned. Upgrade either deliber
 2. Review the imported approved brand assets and validate an image export.
 3. Connect social accounts in Postiz and run `pnpm postiz:test`.
 4. Review dry-run content packages and media derivatives.
-5. Sign in to Marketing Intelligence and replace the temporary password. Confirm `APPROVAL_MODE=MANUAL`, `ADMIN_API_TOKEN` is set for legacy automation only, registration is disabled, and Postiz/API ports are restricted by the deployment network or reverse proxy.
+5. Sign in to Marketing Intelligence and replace the temporary password. Confirm the intended approval mode, `ADMIN_API_TOKEN` is set for legacy automation only, registration is disabled, and Postiz/API ports are restricted by the deployment network or reverse proxy. Start with `APPROVAL_MODE=MANUAL`; controlled autonomy requires `APPROVAL_MODE=AUTO_SAFE`, `AUTO_PUBLISH_ENABLED=true`, and all automated gates to pass.
 6. Set `NODE_ENV=production`, `AUTH_COOKIE_SECURE=true`, `POSTIZ_DISABLE_REGISTRATION=true`, remove the local-only `POSTIZ_NOT_SECURED=true` setting, use HTTPS URLs, and run `pnpm config:check:prod`.
 7. Set `POSTIZ_SUBMISSION_ENABLED=true` only after approval, then recreate the API/orchestrator containers.
 
@@ -63,7 +63,7 @@ content-specific Temporal workflow so they cannot consume another pending draft 
 
 Schedule defaults can be overridden with `MARKETING_SCHEDULE_<NAME>_CRON`; a matching
 `MARKETING_SCHEDULE_<NAME>_ENABLED=false` declaratively pauses the schedule when schedules are
-reconciled. Keep `APPROVAL_MODE=MANUAL` for all live submission configurations.
+reconciled. Keep `APPROVAL_MODE=MANUAL` unless controlled autonomy has been explicitly enabled. For live `AUTO_SAFE`, keep `AUTO_PUBLISH_ENABLED=true` only while the production Postiz connection, intended target integrations, media storage, and automated gates are healthy. Setting it to `false` stops new automatic approvals/submissions without deleting prepared content or pausing research and planning.
 
 Temporal UI and structured AgentRun/audit records provide initial observability. Prometheus, Grafana, Loki, and Sentry are optional later integrations.
 

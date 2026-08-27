@@ -10,7 +10,7 @@ describe('content state and approval', () => {
     expect(() => assertTransition('SKIPPED', 'DRAFT')).toThrow(/Invalid/);
   });
 
-  it('requires manual approval in V0.1 manual mode', () => {
+  it('requires recorded human approval in manual mode', () => {
     expect(evaluateApproval('MANUAL', 'LOW', passing).allowed).toBe(false);
     expect(evaluateApproval('MANUAL', 'LOW', passing, true).allowed).toBe(true);
   });
@@ -29,5 +29,8 @@ describe('content state and approval', () => {
     expect(isHighRiskTopic('A legal advice post about a competitor')).toBe(true);
     expect(isHighRiskTopic('Applications open on September 1')).toBe(true);
     expect(isHighRiskTopic('Scholarship eligibility details')).toBe(true);
+    expect(isHighRiskTopic('The application URL will be shared here')).toBe(true);
+    expect(isHighRiskTopic('A private applicant story')).toBe(true);
+    expect(isHighRiskTopic('Our learner outcomes')).toBe(true);
   });
 });

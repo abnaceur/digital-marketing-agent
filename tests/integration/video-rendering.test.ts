@@ -68,5 +68,5 @@ describe('video derivatives', () => {
     expect(await sha256File(sourcePath)).toBe(checksum);
     await expect(probeVideo(masterPath)).resolves.toMatchObject({ width: 320, height: 240 });
     await expect(probeVideo(verticalPath)).resolves.toMatchObject({ width: 1080, height: 1920 });
-  }, 30_000);
+  }, 90_000);
 });

@@ -1,4 +1,39 @@
 http:
+  routers:
+    marketing-api-file:
+      rule: Host(`marketing.1122.academy`) && (PathPrefix(`/api`) || PathPrefix(`/health`) || PathPrefix(`/workforce/v1`))
+      priority: 100
+      entryPoints: [websecure]
+      tls:
+        certResolver: letsencrypt
+      service: marketing-api-file
+    marketing-admin-file:
+      rule: Host(`marketing.1122.academy`)
+      entryPoints: [websecure]
+      tls:
+        certResolver: letsencrypt
+      service: marketing-admin-file
+    postiz-file:
+      rule: Host(`postiz.1122.academy`)
+      entryPoints: [websecure]
+      tls:
+        certResolver: letsencrypt
+      service: postiz-file
+
+  services:
+    marketing-api-file:
+      loadBalancer:
+        servers:
+          - url: http://marketing-api:4100
+    marketing-admin-file:
+      loadBalancer:
+        servers:
+          - url: http://marketing-admin:4101
+    postiz-file:
+      loadBalancer:
+        servers:
+          - url: http://postiz:5000
+
   middlewares:
     marketing-security:
       headers:

@@ -7918,3 +7918,57 @@ textarea:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+.page-loading {
+  position: sticky;
+  top: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  margin: 0 0 16px auto;
+  padding: 10px 14px;
+  border: 1px solid rgba(34, 77, 64, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8px 28px rgba(25, 45, 38, 0.12);
+}
+
+.admin-notice {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 14px 16px;
+  color: white;
+  border-radius: 12px;
+  background: #245f4c;
+  box-shadow: 0 14px 40px rgba(20, 35, 30, 0.28);
+}
+
+.admin-notice.error {
+  background: #9b3434;
+}
+.admin-notice button {
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.collection-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.collection-pagination button {
+  padding: 8px 14px;
+}

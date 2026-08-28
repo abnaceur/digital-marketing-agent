@@ -90,6 +90,12 @@ interface AuthUser {
   mustChangePassword: boolean;
 }
 
+interface Notice {
+  id: number;
+  tone: 'success' | 'error';
+  message: string;
+}
+
 function App() {
   const [page, setPage] = useState<PageName>('Dashboard');
   const [data, setData] = useState<unknown>(null);
@@ -97,6 +103,7 @@ function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -118,29 +125,50 @@ function App() {
   }, []);
 
   const apiFetch = useCallback(async (path: string, init: RequestInit = {}) => {
-    const response = await fetch(`${API_URL}${path}`, {
-      ...init,
-      credentials: 'include',
-      headers: {
-        ...(init.body ? { 'content-type': 'application/json' } : {}),
-        ...init.headers,
-      },
-    });
-    const body = (await response.json()) as unknown;
-    if (!response.ok) {
-      const code = isRecord(body) ? String(body.code ?? '') : '';
-      if (response.status === 401 || code === 'AUTH_REQUIRED') setAuthUser(null);
-      if (code === 'PASSWORD_CHANGE_REQUIRED') {
-        setAuthUser((current) => (current ? { ...current, mustChangePassword: true } : current));
+    const method = String(init.method ?? 'GET').toUpperCase();
+    try {
+      const response = await fetch(`${API_URL}${path}`, {
+        ...init,
+        credentials: 'include',
+        headers: {
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+          ...init.headers,
+        },
+      });
+      const body = (await response.json()) as unknown;
+      if (!response.ok) {
+        const code = isRecord(body) ? String(body.code ?? '') : '';
+        if (response.status === 401 || code === 'AUTH_REQUIRED') setAuthUser(null);
+        if (code === 'PASSWORD_CHANGE_REQUIRED') {
+          setAuthUser((current) => (current ? { ...current, mustChangePassword: true } : current));
+        }
+        throw new Error(
+          typeof body === 'object' && body && 'error' in body
+            ? String((body as { error: unknown }).error)
+            : `Request failed (${response.status})`,
+        );
       }
-      throw new Error(
-        typeof body === 'object' && body && 'error' in body
-          ? String((body as { error: unknown }).error)
-          : `Request failed (${response.status})`,
-      );
+      if (method !== 'GET') {
+        setNotice({ id: Date.now(), tone: 'success', message: 'Changes saved successfully.' });
+      }
+      return body;
+    } catch (error) {
+      if (method !== 'GET') {
+        setNotice({
+          id: Date.now(),
+          tone: 'error',
+          message: error instanceof Error ? error.message : 'The request could not be completed.',
+        });
+      }
+      throw error;
     }
-    return body;
   }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(null), 4_500);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
 
   const load = useCallback(async () => {
     if (!authReady || !authUser || authUser.mustChangePassword) return;
@@ -319,6 +347,11 @@ function App() {
           </div>
         </header>
         <div className="page-canvas">
+          {status === 'Loading' && (
+            <div className="page-loading" role="status" aria-live="polite">
+              <span className="auth-spinner" aria-hidden="true" /> Loading {page}…
+            </div>
+          )}
           <section className="page-hero">
             <span className="page-icon">
               <Icon name={pageIcons[page]} />
@@ -332,6 +365,17 @@ function App() {
           <PageContent page={page} data={data} mutate={apiFetch} reload={load} navigate={setPage} />
         </div>
       </main>
+      {notice && (
+        <div
+          className={`admin-notice ${notice.tone}`}
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+        >
+          <span>{notice.message}</span>
+          <button type="button" aria-label="Dismiss notification" onClick={() => setNotice(null)}>
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -1115,6 +1159,7 @@ function ContentLibrary({
 }) {
   const items = Array.isArray(data) ? data.filter(isRecord) : [];
   const [query, setQuery] = useState('');
+  const [pageNumber, setPageNumber] = useState(1);
   const [selected, setSelected] = useState<JsonRecord | null>(null);
   const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
   const [regenerationErrors, setRegenerationErrors] = useState<Record<string, string>>({});
@@ -1142,6 +1187,11 @@ function ContentLibrary({
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
+  const pageSize = 12;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(pageNumber, pageCount);
+  const visibleItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  useEffect(() => setPageNumber(1), [query, mode]);
   if (items.length === 0)
     return (
       <Empty
@@ -1162,7 +1212,7 @@ function ContentLibrary({
         onQuery={setQuery}
       />
       <section className="content-grid">
-        {filtered.map((item) => {
+        {visibleItems.map((item) => {
           const contentId = String(item.id ?? '');
           const isRejected = mode === 'ideas' && String(item.status ?? '') === 'REJECTED';
           const variants = Array.isArray(item.variants) ? item.variants.filter(isRecord) : [];
@@ -1230,6 +1280,27 @@ function ContentLibrary({
           );
         })}
       </section>
+      {pageCount > 1 && (
+        <nav className="collection-pagination" aria-label="Content pages">
+          <button
+            type="button"
+            disabled={currentPage === 1}
+            onClick={() => setPageNumber(currentPage - 1)}
+          >
+            Previous
+          </button>
+          <span>
+            Page {currentPage} of {pageCount}
+          </span>
+          <button
+            type="button"
+            disabled={currentPage === pageCount}
+            onClick={() => setPageNumber(currentPage + 1)}
+          >
+            Next
+          </button>
+        </nav>
+      )}
       {selected && loadDetail && (
         <ContentDetailModal
           initialItem={selected}

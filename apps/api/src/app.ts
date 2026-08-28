@@ -546,37 +546,60 @@ export function buildApp() {
       orderBy: { updatedAt: 'asc' },
       take: 50,
     });
-    return Promise.all(
-      queue.map(async (content) => {
-        const mediaIds = content.variants.flatMap((variant) => variant.mediaAssetIds);
-        const [mediaAssets, similarRecent, sourceVideo] = await Promise.all([
-          prisma.mediaAsset.findMany({ where: { id: { in: mediaIds } } }),
-          prisma.content.findMany({
-            where: {
-              id: { not: content.id },
-              pillar: content.pillar,
-              createdAt: { gte: new Date(Date.now() - 90 * 86_400_000) },
-            },
-            select: {
-              id: true,
-              title: true,
-              coreIdea: true,
-              status: true,
-              originalityScore: true,
-            },
-            orderBy: { createdAt: 'desc' },
-            take: 5,
-          }),
+    const mediaIds = [
+      ...new Set(
+        queue.flatMap((content) => content.variants.flatMap((variant) => variant.mediaAssetIds)),
+      ),
+    ];
+    const videoIds = [
+      ...new Set(
+        queue.flatMap((content) =>
           content.sourceReference?.startsWith('video:')
-            ? prisma.videoSource.findUnique({
-                where: { id: content.sourceReference.slice('video:'.length) },
-                include: { clips: { orderBy: { totalScore: 'desc' } } },
-              })
-            : Promise.resolve(null),
-        ]);
-        return { ...content, mediaAssets, similarRecent, sourceVideo };
+            ? [content.sourceReference.slice('video:'.length)]
+            : [],
+        ),
+      ),
+    ];
+    const pillars = [...new Set(queue.map((content) => content.pillar))];
+    const [mediaAssets, sourceVideos, recent] = await Promise.all([
+      prisma.mediaAsset.findMany({ where: { id: { in: mediaIds } } }),
+      prisma.videoSource.findMany({
+        where: { id: { in: videoIds } },
+        include: { clips: { orderBy: { totalScore: 'desc' } } },
       }),
-    );
+      prisma.content.findMany({
+        where: {
+          pillar: { in: pillars },
+          createdAt: { gte: new Date(Date.now() - 90 * 86_400_000) },
+        },
+        select: {
+          id: true,
+          title: true,
+          coreIdea: true,
+          status: true,
+          originalityScore: true,
+          pillar: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 250,
+      }),
+    ]);
+    const mediaById = new Map(mediaAssets.map((asset) => [asset.id, asset]));
+    const videoById = new Map(sourceVideos.map((video) => [video.id, video]));
+    return queue.map((content) => {
+      const contentMediaIds = content.variants.flatMap((variant) => variant.mediaAssetIds);
+      const videoId = content.sourceReference?.startsWith('video:')
+        ? content.sourceReference.slice('video:'.length)
+        : undefined;
+      return {
+        ...content,
+        mediaAssets: contentMediaIds.flatMap((id) => mediaById.get(id) ?? []),
+        similarRecent: recent
+          .filter((item) => item.id !== content.id && item.pillar === content.pillar)
+          .slice(0, 5),
+        sourceVideo: videoId ? (videoById.get(videoId) ?? null) : null,
+      };
+    });
   });
 
   app.get('/api/today', async () => {
@@ -1677,9 +1700,7 @@ export function buildApp() {
     Body: { confirmation?: string; reason?: string };
   }>('/api/content/:id/force-approve-and-send', async (request, reply) => {
     if (request.body?.confirmation !== 'FORCE APPROVE & SUBMIT') {
-      return reply
-        .code(400)
-        .send({ error: 'Type FORCE APPROVE & SUBMIT to confirm the override' });
+      return reply.code(400).send({ error: 'Type FORCE APPROVE & SUBMIT to confirm the override' });
     }
     let approved;
     try {

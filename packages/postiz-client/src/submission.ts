@@ -39,6 +39,8 @@ export interface PublicationReservation {
   status: 'PENDING' | 'SUBMITTED' | 'SCHEDULED' | 'PUBLISHED' | 'FAILED';
   postizPostId?: string;
   uploads: Array<{ mediaAssetId: string; postizMediaId: string; postizMediaPath: string }>;
+  quotaExceeded?: boolean;
+  dailyLimit?: number;
 }
 
 export interface SubmissionRepository {
@@ -67,6 +69,7 @@ export interface SubmissionResult {
   pending: number;
   failed: number;
   skipped: number;
+  quotaLimited: number;
 }
 
 const integrationAliases: Record<Platform, string[]> = {
@@ -95,6 +98,7 @@ export class PostizSubmissionService {
       pending: 0,
       failed: 0,
       skipped: 0,
+      quotaLimited: 0,
     };
     let integrations: PostizIntegration[] = [];
     let connectionError: unknown;
@@ -107,6 +111,11 @@ export class PostizSubmissionService {
     for (const variant of variants) {
       const integration = resolveIntegration(variant.platform, integrations, this.options);
       const reservation = await this.repository.reserve(variant, integration?.id);
+      if (reservation.quotaExceeded) {
+        result.skipped += 1;
+        result.quotaLimited += 1;
+        continue;
+      }
       if (['SUBMITTED', 'SCHEDULED', 'PUBLISHED'].includes(reservation.status)) {
         result.skipped += 1;
         continue;

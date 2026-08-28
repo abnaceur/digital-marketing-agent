@@ -72,33 +72,74 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
     integrationId?: string,
     requestSnapshot?: unknown,
   ): Promise<PublicationReservation> {
-    const publication = await this.client.postizPublication.upsert({
-      where: { idempotencyKey: publicationKey(variant.variantId) },
-      create: {
-        variantId: variant.variantId,
-        idempotencyKey: publicationKey(variant.variantId),
-        platform: variant.platform,
-        ...(integrationId ? { postizIntegrationId: integrationId } : {}),
-        ...(variant.scheduledAt ? { scheduledAt: variant.scheduledAt } : {}),
-        ...(requestSnapshot === undefined ? {} : { requestSnapshot: jsonValue(requestSnapshot) }),
-      },
-      update: {
-        ...(integrationId ? { postizIntegrationId: integrationId } : {}),
-        ...(requestSnapshot === undefined ? {} : { requestSnapshot: jsonValue(requestSnapshot) }),
-        lastError: null,
-      },
-      include: { uploads: true },
+    return this.client.$transaction(async (tx) => {
+      // Serialize quota reservations across API, worker, and retry processes. The lock is
+      // transaction-scoped and does not remain held while Postiz performs network I/O.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(1122, 1)`;
+      const existing = await tx.postizPublication.findUnique({
+        where: { idempotencyKey: publicationKey(variant.variantId) },
+        include: { uploads: true },
+      });
+      if (!existing) {
+        const setting = await tx.setting.findUnique({
+          where: { key: 'daily_content_target' },
+          select: { value: true },
+        });
+        const configured = Number(setting?.value);
+        const dailyLimit = Number.isFinite(configured)
+          ? Math.min(8, Math.max(1, Math.round(configured)))
+          : 3;
+        const { start, end } = marketingDayBounds(
+          variant.scheduledAt ?? new Date(),
+          process.env.MARKETING_TIMEZONE ?? 'Asia/Dubai',
+        );
+        const reserved = await tx.postizPublication.count({
+          where: {
+            status: { in: ['PENDING', 'SUBMITTED', 'SCHEDULED', 'PUBLISHED'] },
+            OR: [
+              { scheduledAt: { gte: start, lt: end } },
+              { scheduledAt: null, createdAt: { gte: start, lt: end } },
+            ],
+          },
+        });
+        if (reserved >= dailyLimit) {
+          return {
+            id: '',
+            status: 'PENDING' as const,
+            uploads: [],
+            quotaExceeded: true,
+            dailyLimit,
+          };
+        }
+      }
+      const publication = await tx.postizPublication.upsert({
+        where: { idempotencyKey: publicationKey(variant.variantId) },
+        create: {
+          variantId: variant.variantId,
+          idempotencyKey: publicationKey(variant.variantId),
+          platform: variant.platform,
+          ...(integrationId ? { postizIntegrationId: integrationId } : {}),
+          ...(variant.scheduledAt ? { scheduledAt: variant.scheduledAt } : {}),
+          ...(requestSnapshot === undefined ? {} : { requestSnapshot: jsonValue(requestSnapshot) }),
+        },
+        update: {
+          ...(integrationId ? { postizIntegrationId: integrationId } : {}),
+          ...(requestSnapshot === undefined ? {} : { requestSnapshot: jsonValue(requestSnapshot) }),
+          lastError: null,
+        },
+        include: { uploads: true },
+      });
+      return {
+        id: publication.id,
+        status: publication.status,
+        ...(publication.postizPostId ? { postizPostId: publication.postizPostId } : {}),
+        uploads: publication.uploads.map((upload) => ({
+          mediaAssetId: upload.mediaAssetId,
+          postizMediaId: upload.postizMediaId,
+          postizMediaPath: upload.postizMediaPath,
+        })),
+      };
     });
-    return {
-      id: publication.id,
-      status: publication.status,
-      ...(publication.postizPostId ? { postizPostId: publication.postizPostId } : {}),
-      uploads: publication.uploads.map((upload) => ({
-        mediaAssetId: upload.mediaAssetId,
-        postizMediaId: upload.postizMediaId,
-        postizMediaPath: upload.postizMediaPath,
-      })),
-    };
   }
 
   async recordUpload(
@@ -183,6 +224,50 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
       await this.client.content.update({ where: { id: contentId }, data: { status } });
     }
   }
+}
+
+export function marketingDayBounds(at: Date, timeZone: string): { start: Date; end: Date } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(at);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const localMidnight = (dayOffset: number) => {
+    const desired = Date.UTC(
+      Number(values.year),
+      Number(values.month) - 1,
+      Number(values.day) + dayOffset,
+    );
+    let candidate = desired;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const representedParts = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(new Date(candidate));
+      const represented = Object.fromEntries(
+        representedParts.map((part) => [part.type, part.value]),
+      );
+      candidate -=
+        Date.UTC(
+          Number(represented.year),
+          Number(represented.month) - 1,
+          Number(represented.day),
+          Number(represented.hour),
+          Number(represented.minute),
+          Number(represented.second),
+        ) - desired;
+    }
+    return new Date(candidate);
+  };
+  return { start: localMidnight(0), end: localMidnight(1) };
 }
 
 export function resolveRuntimeMediaPath(

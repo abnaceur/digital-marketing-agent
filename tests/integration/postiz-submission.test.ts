@@ -92,6 +92,24 @@ describe('Postiz submission service', () => {
     expect(repository.failures).toEqual([{ message: 'offline', retryable: true }]);
   });
 
+  it('does not contact Postiz after the repository rejects a daily quota reservation', async () => {
+    const client = new DryRunPostizClient([
+      { id: 'linkedin-1', identifier: 'linkedin', name: '1122', disabled: false },
+    ]);
+    const repository = new MemorySubmissionRepository([variant]);
+    repository.reserve = async () => ({
+      id: '',
+      status: 'PENDING',
+      uploads: [],
+      quotaExceeded: true,
+      dailyLimit: 1,
+    });
+    const result = await new PostizSubmissionService(client, repository).run();
+
+    expect(result).toMatchObject({ quotaLimited: 1, skipped: 1, submitted: 0, scheduled: 0 });
+    expect(client.records.some((record) => record.operation === 'schedulePost')).toBe(false);
+  });
+
   it('maps required provider settings for current core platforms', () => {
     expect(providerSettings(variant, 'x')).toMatchObject({
       __type: 'x',

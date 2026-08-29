@@ -1,0 +1,23 @@
+{
+  "campaign": "sahara",
+  "domain": "sahara",
+  "series": "sahara-vertical",
+  "platform": "stories",
+  "format": "1080x1920",
+  "formatKey": "stories-vertical-master-1080x1920",
+  "visualWorld": "sahara-field",
+  "composition": "serial-frame",
+  "intensity": 3,
+  "accent": "sand",
+  "headline": "SAHARA VERTICAL MASTER",
+  "support": "Optional short support line.",
+  "status": "approved-template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "sahara-vertical-vertical-master-1080x1920.svg",
+    "png": "sahara-vertical-vertical-master-1080x1920.png"
+  }
+}

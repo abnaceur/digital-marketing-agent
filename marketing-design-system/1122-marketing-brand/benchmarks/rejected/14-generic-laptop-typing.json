@@ -1,0 +1,8 @@
+{
+  "type": "rejected-benchmark",
+  "antiPattern": "generic-laptop-typing",
+  "status": "rejected",
+  "reason": "Typing on a blank or implausible laptop is fake work, not evidence.",
+  "correctiveRule": "Return to one idea, one visual world, one semantic accent, official identity, and inspectable evidence.",
+  "version": "v01"
+}

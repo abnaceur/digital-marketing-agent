@@ -1,0 +1,23 @@
+{
+  "campaign": "evergreen",
+  "domain": "master",
+  "series": "master-template",
+  "platform": "x",
+  "format": "1440x1800",
+  "formatKey": "x-portrait-1440x1800",
+  "visualWorld": "system-blueprint",
+  "composition": "text-void",
+  "intensity": 2,
+  "accent": "cyan",
+  "headline": "PRIMARY HOOK GOES HERE",
+  "support": "Optional short support line.",
+  "status": "template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "x-portrait-1440x1800.svg",
+    "png": "x-portrait-1440x1800.png"
+  }
+}

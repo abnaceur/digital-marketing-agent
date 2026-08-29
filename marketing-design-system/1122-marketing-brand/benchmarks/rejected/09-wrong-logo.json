@@ -1,0 +1,8 @@
+{
+  "type": "rejected-benchmark",
+  "antiPattern": "wrong-logo",
+  "status": "rejected",
+  "reason": "Typeset replacement numerals are not the official logo artwork.",
+  "correctiveRule": "Return to one idea, one visual world, one semantic accent, official identity, and inspectable evidence.",
+  "version": "v01"
+}

@@ -1,0 +1,23 @@
+{
+  "name": "@1122/marketing-production-kit",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Production asset kit implementing the 1122 Marketing Design System v3.0",
+  "scripts": {
+    "assets:fetch": "node scripts/fetch-official-assets.mjs",
+    "build": "node scripts/build-kit.mjs",
+    "generate": "node scripts/generate.mjs",
+    "qa": "node scripts/validate.mjs",
+    "test": "node --test scripts/*.test.mjs",
+    "kit:refresh": "npm run assets:fetch && npm run build && npm run qa && npm test"
+  },
+  "dependencies": {
+    "potrace": "^2.1.8",
+    "sharp": "^0.34.3",
+    "svgo": "^3.3.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

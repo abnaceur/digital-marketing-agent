@@ -1,0 +1,36 @@
+:root {
+  --1122-digital-void: #02050a;
+  --1122-digital-panel: #07101d;
+  --1122-digital-panel-soft: #091526;
+  --1122-digital-ink: #f5f7ff;
+  --1122-digital-muted: #8290aa;
+  --1122-digital-muted-strong: #a9b4c9;
+  --1122-cyan-system: #02d8ff;
+  --1122-blue-action: #3758ff;
+  --1122-violet-frontier: #913dff;
+  --1122-gold-judgment: #e8b84b;
+  --1122-green-verified: #42f6a3;
+  --1122-sahara-paper: #fbf9f5;
+  --1122-sahara-ink: #171717;
+  --1122-sahara-sand: #b88352;
+  --1122-sahara-pale: #f1e8de;
+  --1122-sahara-muted: #675f57;
+  --1122-core-paper: #fbf9f5;
+  --1122-core-ink: #171717;
+  --1122-core-bronze: #b88352;
+  --1122-core-info: #356a8b;
+  --1122-core-verified: #42f6a3;
+  --font-primary: "Manrope", sans-serif;
+  --font-system: "DM Mono", monospace;
+  --display-xl: 800 116px/.92 var(--font-primary);
+  --display-lg: 800 92px/.96 var(--font-primary);
+  --headline: 800 76px/.98 var(--font-primary);
+  --card-title: 700 52px/1.02 var(--font-primary);
+  --body: 500 34px/1.45 var(--font-primary);
+  --support: 500 32px/1.38 var(--font-primary);
+  --system-label: 500 24px/1.2 var(--font-system);
+  --evidence: 400 28px/1.35 var(--font-system);
+  --cta: 700 34px/1.1 var(--font-primary);
+  --grid-columns: 12;
+  --space-unit: 8px;
+}

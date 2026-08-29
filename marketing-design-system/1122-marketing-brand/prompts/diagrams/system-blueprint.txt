@@ -1,0 +1,18 @@
+Create a precise system diagram showing:
+
+INPUT
+↓
+PROCESS
+↓
+DECISION
+↓
+TEST
+↓
+OUTPUT
+
+Style: 1122 system blueprint.
+Colors: deep void + one cyan system signal.
+Use: thin lines, named nodes, open frames, direction, boundaries, evidence labels.
+No circuit-board wallpaper. No meaningless network geometry. No invented metrics.
+
+DELIVERY: editable SVG; relationships must remain inspectable and text must remain editable.

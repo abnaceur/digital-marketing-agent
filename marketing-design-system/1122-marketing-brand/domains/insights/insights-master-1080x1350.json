@@ -1,0 +1,23 @@
+{
+  "campaign": "insights",
+  "domain": "insights",
+  "series": "insights-master",
+  "platform": "instagram",
+  "format": "1080x1350",
+  "formatKey": "instagram-feed-1080x1350",
+  "visualWorld": "field-notes",
+  "composition": "warm-editorial",
+  "intensity": 1,
+  "accent": "gold",
+  "headline": "INSIGHTS PRODUCTION MASTER",
+  "support": "Optional short support line.",
+  "status": "approved-template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "insights-master-1080x1350.svg",
+    "png": "insights-master-1080x1350.png"
+  }
+}

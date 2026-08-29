@@ -1,0 +1,60 @@
+{
+  "campaign": "apply",
+  "version": "v3.0",
+  "sequence": [
+    {
+      "step": "01",
+      "stage": "TENSION",
+      "route": "text-void",
+      "purpose": "Name the unresolved tension without over-explaining."
+    },
+    {
+      "step": "02",
+      "stage": "REVEAL",
+      "route": "text-void",
+      "purpose": "Reveal the 1122 answer with campaign or reveal intensity."
+    },
+    {
+      "step": "03",
+      "stage": "EXPLAIN",
+      "route": "system-map",
+      "purpose": "Show the mechanism."
+    },
+    {
+      "step": "04",
+      "stage": "DEMONSTRATE",
+      "route": "image-first",
+      "purpose": "Show a builder, project, test, or peer review."
+    },
+    {
+      "step": "05",
+      "stage": "PROVE",
+      "route": "split-proof",
+      "purpose": "Show an inspectable artifact or result."
+    },
+    {
+      "step": "06",
+      "stage": "INVITE",
+      "route": "serial-frame",
+      "purpose": "Make the real next action clear."
+    },
+    {
+      "step": "07",
+      "stage": "URGENCY",
+      "route": "serial-frame",
+      "purpose": "Use real deadlines, dates, or capacity only."
+    },
+    {
+      "step": "08",
+      "stage": "COMMUNITY",
+      "route": "image-first",
+      "purpose": "Show real collaboration."
+    },
+    {
+      "step": "09",
+      "stage": "OUTCOME",
+      "route": "split-proof",
+      "purpose": "Show what builders actually created."
+    }
+  ]
+}

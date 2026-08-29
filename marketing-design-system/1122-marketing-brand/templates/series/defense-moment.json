@@ -1,0 +1,23 @@
+{
+  "campaign": "community",
+  "domain": "community",
+  "series": "defense-moment",
+  "platform": "instagram",
+  "format": "1080x1350",
+  "formatKey": "instagram-feed-1080x1350",
+  "visualWorld": "documentary-builder",
+  "composition": "image-first",
+  "intensity": 2,
+  "accent": "gold",
+  "headline": "WHY DID YOU CHOOSE THIS?",
+  "support": "",
+  "status": "template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": "official-live-hero-film-still",
+  "syntheticPeople": false,
+  "files": {
+    "svg": "defense-moment.svg",
+    "png": "defense-moment.png"
+  }
+}

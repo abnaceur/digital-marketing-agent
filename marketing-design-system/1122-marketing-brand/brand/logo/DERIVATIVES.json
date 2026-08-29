@@ -1,0 +1,14 @@
+{
+  "generatedAt": "2026-08-29T12:49:42.460Z",
+  "method": "Monochrome alpha/luminance derivation from official live artwork; SVG paths traced from the official pixels, never typeset.",
+  "derivatives": {
+    "1122-logo-white.svg": "4b190ba199875d11d7644c79236377ff175c07641b1676a6f06207e0c6a0962d",
+    "1122-logo-black.svg": "83e59bd953f114b6f037fe40c34c8a470543b4afdba55cb49f25fbbdbda535d0",
+    "1122-logo-white.png": "d0ee7ac5d2303553e665708f2083d10bbe568bb0df9578ab112576a22d7667b1",
+    "1122-logo-black.png": "88383c551060e4f7b9eb469b84f5e3bc9fd3d0558530551db6c7345084262f2a",
+    "1122-logo-icon-white.svg": "b8ce0179901106dbe73ba0c8ba9824a094a2113ad08730f538d60372981a64ed",
+    "1122-logo-icon-black.svg": "ed7009ec48024ace81df3b3f6b564e38af1cd14c3187b800218c68fd141cdff7",
+    "1122-logo-icon-white.png": "618a6f7efc04940f5f46e609646b1fbfcdda234dafc8a3e5abef4c4b16cae5b3",
+    "1122-logo-icon-black.png": "7dd55157adc4eb523c5ca95839734135aee131352fb2b9204cef27391795245a"
+  }
+}

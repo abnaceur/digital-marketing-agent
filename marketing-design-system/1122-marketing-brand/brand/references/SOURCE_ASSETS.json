@@ -1,0 +1,83 @@
+{
+  "checkedAt": "2026-08-29T12:49:37.097Z",
+  "policy": "Original live assets are immutable inputs. Derivatives preserve source SHA-256.",
+  "sources": [
+    {
+      "path": "brand/logo/1122-logo-white-source.webp",
+      "url": "https://1122.academy/assets/1122-logo-white.webp",
+      "role": "official live horizontal numeral artwork",
+      "sha256": "99633d0ef847836097de577152e2afaa899904f8d7032b370162c7922fcb3afa",
+      "bytes": 3222
+    },
+    {
+      "path": "brand/logo/1122-icon-source.png",
+      "url": "https://1122.academy/assets/1122-icon.png",
+      "role": "official live icon source",
+      "sha256": "90c5cc9441e41d9c1a60fe80ff6bc11c5681e7037012a6975fb312a5d4efffdb",
+      "bytes": 3468
+    },
+    {
+      "path": "media/authentic/1122-hero-film-still.webp",
+      "url": "https://1122.academy/media/hero/cover-poster.webp",
+      "role": "official website hero film still",
+      "sha256": "c3b7f5bbf5e9f1c78c47bedb9cfef1c845a81699b612779266cbcbf4faf6b7e2",
+      "bytes": 73214
+    },
+    {
+      "path": "media/authentic/1122-virtual-campus.webp",
+      "url": "https://1122.academy/assets/learning/1122-virtual-campus.webp",
+      "role": "official virtual campus image",
+      "sha256": "fc3673954acba6628073f3bf7e7ebbf3b52b021cd13758c5add19dec9cdc6efd",
+      "bytes": 226464
+    },
+    {
+      "path": "brand/typography/fonts/manrope-400.woff2",
+      "url": "https://1122.academy/assets/manrope-latin-400-normal-PaqtzbVb.woff2",
+      "role": "live website font",
+      "sha256": "849290ef12a2eeb9af5c11924120d11aa4ae8b435ed3347d7fc8bc240c293ca3",
+      "bytes": 14108
+    },
+    {
+      "path": "brand/typography/fonts/manrope-500.woff2",
+      "url": "https://1122.academy/assets/manrope-latin-500-normal-BYYD-dBL.woff2",
+      "role": "live website font",
+      "sha256": "19874318747181a650eda439c37955220b849d9c4797c9e0718ee67d4bf929bc",
+      "bytes": 14044
+    },
+    {
+      "path": "brand/typography/fonts/manrope-600.woff2",
+      "url": "https://1122.academy/assets/manrope-latin-600-normal-4f0koTD-.woff2",
+      "role": "live website font",
+      "sha256": "f7ac6258da20ab7541939b59851155753d1d24f1b30cbcb949077a3faa3d1593",
+      "bytes": 14172
+    },
+    {
+      "path": "brand/typography/fonts/manrope-700.woff2",
+      "url": "https://1122.academy/assets/manrope-latin-700-normal-BZp_XxE4.woff2",
+      "role": "live website font",
+      "sha256": "d2a12c85a831e4b5db341767d0347fa3d1361d22a1fcb3e361a16b6c90080f71",
+      "bytes": 14212
+    },
+    {
+      "path": "brand/typography/fonts/manrope-800.woff2",
+      "url": "https://1122.academy/assets/manrope-latin-800-normal-BfWYOv1c.woff2",
+      "role": "live website font",
+      "sha256": "74c161dbcbce7c3590803cc72dc1f63313c360e13367aba5075a7b7b3818ea49",
+      "bytes": 13648
+    },
+    {
+      "path": "brand/typography/fonts/dm-mono-400.woff2",
+      "url": "https://1122.academy/assets/dm-mono-latin-400-normal-4GdczIuU.woff2",
+      "role": "live website font",
+      "sha256": "e1896b13b2b1bb112fac2f9571bd6c40e118746e77a4511edbf43fbb41bf3e1e",
+      "bytes": 14820
+    },
+    {
+      "path": "brand/typography/fonts/dm-mono-500.woff2",
+      "url": "https://1122.academy/assets/dm-mono-latin-500-normal-DRMDZjhP.woff2",
+      "role": "live website font",
+      "sha256": "9964608a849396bd00c4bfd7034afe03486469dcf20b4f6b8cbdfdd310369951",
+      "bytes": 14988
+    }
+  ]
+}

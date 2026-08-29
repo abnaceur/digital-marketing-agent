@@ -1,0 +1,23 @@
+{
+  "campaign": "insights",
+  "domain": "insights",
+  "series": "insights-vertical",
+  "platform": "stories",
+  "format": "1080x1920",
+  "formatKey": "stories-vertical-master-1080x1920",
+  "visualWorld": "field-notes",
+  "composition": "serial-frame",
+  "intensity": 1,
+  "accent": "gold",
+  "headline": "INSIGHTS VERTICAL MASTER",
+  "support": "Optional short support line.",
+  "status": "approved-template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "insights-vertical-vertical-master-1080x1920.svg",
+    "png": "insights-vertical-vertical-master-1080x1920.png"
+  }
+}

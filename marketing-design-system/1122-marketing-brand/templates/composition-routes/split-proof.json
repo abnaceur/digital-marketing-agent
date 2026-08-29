@@ -1,0 +1,23 @@
+{
+  "campaign": "evergreen",
+  "domain": "master",
+  "series": "composition-route",
+  "platform": "instagram",
+  "format": "1080x1350",
+  "formatKey": "instagram-feed-1080x1350",
+  "visualWorld": "builder-evidence",
+  "composition": "split-proof",
+  "intensity": 2,
+  "accent": "cyan",
+  "headline": "SPLIT PROOF",
+  "support": "Optional short support line.",
+  "status": "template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "split-proof.svg",
+    "png": "split-proof.png"
+  }
+}

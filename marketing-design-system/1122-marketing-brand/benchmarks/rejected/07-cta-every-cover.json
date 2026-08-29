@@ -1,0 +1,8 @@
+{
+  "type": "rejected-benchmark",
+  "antiPattern": "cta-every-cover",
+  "status": "rejected",
+  "reason": "A button on every cover makes the feed promotional and often duplicates the caption action.",
+  "correctiveRule": "Return to one idea, one visual world, one semantic accent, official identity, and inspectable evidence.",
+  "version": "v01"
+}

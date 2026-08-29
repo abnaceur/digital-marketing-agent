@@ -1,0 +1,5 @@
+AI: SPECIFY → DELEGATE → INSPECT → VERIFY → OWN
+IoT: SENSOR → EDGE → NETWORK → DATA → ACTION
+ROBOTICS: PERCEIVE → DECIDE → ACT → MEASURE → IMPROVE
+
+Annotate each arrow with the real dependency or signal. Add an owner state and a truthful test/evidence state. If any relationship cannot be verified, mark it UNKNOWN instead of inventing it.

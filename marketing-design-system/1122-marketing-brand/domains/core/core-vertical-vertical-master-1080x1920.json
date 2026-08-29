@@ -1,0 +1,23 @@
+{
+  "campaign": "core",
+  "domain": "core",
+  "series": "core-vertical",
+  "platform": "stories",
+  "format": "1080x1920",
+  "formatKey": "stories-vertical-master-1080x1920",
+  "visualWorld": "core-engineering",
+  "composition": "serial-frame",
+  "intensity": 3,
+  "accent": "bronze",
+  "headline": "CORE VERTICAL MASTER",
+  "support": "Optional short support line.",
+  "status": "approved-template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "core-vertical-vertical-master-1080x1920.svg",
+    "png": "core-vertical-vertical-master-1080x1920.png"
+  }
+}

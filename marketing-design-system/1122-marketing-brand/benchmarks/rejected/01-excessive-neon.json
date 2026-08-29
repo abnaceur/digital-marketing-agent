@@ -1,0 +1,8 @@
+{
+  "type": "rejected-benchmark",
+  "antiPattern": "excessive-neon",
+  "status": "rejected",
+  "reason": "Five competing neon accents erase semantic hierarchy.",
+  "correctiveRule": "Return to one idea, one visual world, one semantic accent, official identity, and inspectable evidence.",
+  "version": "v01"
+}

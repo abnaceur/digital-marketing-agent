@@ -1,0 +1,17 @@
+{
+  "type": "official-logo-derivative",
+  "status": "approved",
+  "source": "1122-logo-white-source.webp",
+  "method": "monochrome trace/recolor from official artwork; no typeset or AI recreation",
+  "files": {
+    "svg": "1122-logo-white.svg",
+    "png": "1122-logo-white.png"
+  },
+  "hashes": {
+    "svg": "4b190ba199875d11d7644c79236377ff175c07641b1676a6f06207e0c6a0962d",
+    "png": "d0ee7ac5d2303553e665708f2083d10bbe568bb0df9578ab112576a22d7667b1"
+  },
+  "minimumDigitalWidthPx": 80,
+  "minimumPrintWidthMm": 22,
+  "version": "v01"
+}

@@ -1,0 +1,23 @@
+{
+  "campaign": "community",
+  "domain": "community",
+  "series": "community-vertical",
+  "platform": "stories",
+  "format": "1080x1920",
+  "formatKey": "stories-vertical-master-1080x1920",
+  "visualWorld": "documentary-builder",
+  "composition": "serial-frame",
+  "intensity": 2,
+  "accent": "gold",
+  "headline": "COMMUNITY VERTICAL MASTER",
+  "support": "Optional short support line.",
+  "status": "approved-template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": "official-live-hero-film-still",
+  "syntheticPeople": false,
+  "files": {
+    "svg": "community-vertical-vertical-master-1080x1920.svg",
+    "png": "community-vertical-vertical-master-1080x1920.png"
+  }
+}

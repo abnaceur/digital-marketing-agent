@@ -1,0 +1,23 @@
+{
+  "campaign": "evergreen",
+  "domain": "master",
+  "series": "master-template",
+  "platform": "instagram",
+  "format": "1080x1080",
+  "formatKey": "instagram-square-1080x1080",
+  "visualWorld": "system-blueprint",
+  "composition": "text-void",
+  "intensity": 2,
+  "accent": "cyan",
+  "headline": "PRIMARY HOOK GOES HERE",
+  "support": "Optional short support line.",
+  "status": "template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "instagram-square-1080x1080.svg",
+    "png": "instagram-square-1080x1080.png"
+  }
+}

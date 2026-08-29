@@ -1,0 +1,23 @@
+{
+  "campaign": "launch",
+  "domain": "master",
+  "series": "launch",
+  "platform": "instagram",
+  "format": "1080x1350",
+  "formatKey": "instagram-feed-1080x1350",
+  "visualWorld": "dimensional-signal",
+  "composition": "text-void",
+  "intensity": 5,
+  "accent": "cyan",
+  "headline": "Built for the Builders of the AI Era",
+  "support": "",
+  "status": "approved",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "01-built-for-the-builders-of-the-ai-era.svg",
+    "png": "01-built-for-the-builders-of-the-ai-era.png"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "campaign": "evergreen",
+  "domain": "master",
+  "series": "proof-log",
+  "platform": "instagram",
+  "format": "1080x1350",
+  "formatKey": "instagram-feed-1080x1350",
+  "visualWorld": "builder-evidence",
+  "composition": "split-proof",
+  "intensity": 3,
+  "accent": "cyan",
+  "headline": "Failure Should Change the Next Move",
+  "support": "",
+  "status": "approved",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "04-failure-should-change-the-next-move.svg",
+    "png": "04-failure-should-change-the-next-move.png"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "rejected-benchmark",
+  "antiPattern": "crowded-infographic",
+  "status": "rejected",
+  "reason": "Too many ideas prevent two-second comprehension.",
+  "correctiveRule": "Return to one idea, one visual world, one semantic accent, official identity, and inspectable evidence.",
+  "version": "v01"
+}

@@ -1,0 +1,29 @@
+Documentary photograph of a [age] [region/gender] builder actively [task].
+
+Real artifact:
+[artifact]
+
+Environment:
+[environment]
+
+Camera:
+[angle/lens]
+
+Lighting:
+[lighting]
+
+Brand atmosphere:
+deep 1122 void, restrained cyan/blue reflection.
+
+Negative space:
+[left/right/top]
+
+Technically accurate:
+[details]
+
+Avoid:
+stock smile, classroom pose, floating hologram, robot head, fake code,
+third-party logos, cyberpunk city, graduation imagery, malformed hands,
+duplicated tools, unreadable or blank screen, unsafe wiring.
+
+PROVENANCE REQUIRED: mark syntheticPerson=true, conceptOnly=true, notEvidence=true.

@@ -1,0 +1,23 @@
+{
+  "campaign": "partnership",
+  "domain": "master",
+  "series": "partnership",
+  "platform": "presentation",
+  "format": "1920x1080",
+  "formatKey": "presentation-slide-1920x1080",
+  "visualWorld": "builder-evidence",
+  "composition": "split-proof",
+  "intensity": 2,
+  "accent": "cyan",
+  "headline": "SHOW THE EVIDENCE",
+  "support": "",
+  "status": "template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "partnership-proof.svg",
+    "png": "partnership-proof.png"
+  }
+}

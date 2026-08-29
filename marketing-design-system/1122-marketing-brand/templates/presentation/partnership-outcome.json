@@ -1,0 +1,23 @@
+{
+  "campaign": "partnership",
+  "domain": "master",
+  "series": "partnership",
+  "platform": "presentation",
+  "format": "1920x1080",
+  "formatKey": "presentation-slide-1920x1080",
+  "visualWorld": "documentary-builder",
+  "composition": "image-first",
+  "intensity": 2,
+  "accent": "gold",
+  "headline": "OWN THE RESULT",
+  "support": "",
+  "status": "template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": "official-live-hero-film-still",
+  "syntheticPeople": false,
+  "files": {
+    "svg": "partnership-outcome.svg",
+    "png": "partnership-outcome.png"
+  }
+}

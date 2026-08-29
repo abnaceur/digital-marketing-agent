@@ -1,0 +1,23 @@
+{
+  "campaign": "apply",
+  "domain": "apply",
+  "series": "apply-proof",
+  "platform": "instagram",
+  "format": "1080x1350",
+  "formatKey": "instagram-feed-1080x1350",
+  "visualWorld": "builder-evidence",
+  "composition": "split-proof",
+  "intensity": 4,
+  "accent": "blue",
+  "headline": "APPLY PROOF MASTER",
+  "support": "Optional short support line.",
+  "status": "approved-template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "apply-proof-feed-1080x1350.svg",
+    "png": "apply-proof-feed-1080x1350.png"
+  }
+}

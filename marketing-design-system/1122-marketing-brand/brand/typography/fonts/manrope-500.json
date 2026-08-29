@@ -1,0 +1,10 @@
+{
+  "type": "official-source",
+  "status": "approved-source",
+  "immutable": true,
+  "path": "brand/typography/fonts/manrope-500.woff2",
+  "url": "https://1122.academy/assets/manrope-latin-500-normal-BYYD-dBL.woff2",
+  "role": "live website font",
+  "sha256": "19874318747181a650eda439c37955220b849d9c4797c9e0718ee67d4bf929bc",
+  "bytes": 14044
+}

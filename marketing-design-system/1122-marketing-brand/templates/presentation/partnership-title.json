@@ -1,0 +1,23 @@
+{
+  "campaign": "partnership",
+  "domain": "master",
+  "series": "partnership",
+  "platform": "presentation",
+  "format": "1920x1080",
+  "formatKey": "presentation-slide-1920x1080",
+  "visualWorld": "dimensional-signal",
+  "composition": "text-void",
+  "intensity": 3,
+  "accent": "gold",
+  "headline": "1122 BUILDS BUILDERS",
+  "support": "",
+  "status": "template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "partnership-title.svg",
+    "png": "partnership-title.png"
+  }
+}

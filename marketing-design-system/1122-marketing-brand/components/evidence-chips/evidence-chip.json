@@ -1,0 +1,9 @@
+{
+  "type": "vector-component",
+  "component": "evidence-chip",
+  "semantics": "evidence-chips",
+  "status": "approved",
+  "editable": true,
+  "source": "1122 Marketing Design System v3.0",
+  "version": "v01"
+}

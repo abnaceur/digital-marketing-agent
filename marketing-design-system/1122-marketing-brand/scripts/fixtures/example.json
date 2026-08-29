@@ -1,0 +1,17 @@
+{
+  "campaign": "apply",
+  "domain": "apply",
+  "series": "builder-question",
+  "platform": "instagram",
+  "format": "1080x1350",
+  "route": "text-void",
+  "visualWorld": "system-blueprint",
+  "intensity": 2,
+  "hook": "YOU DON'T START WITH A CV.",
+  "support": "Selection starts with what you do.",
+  "accent": "cyan",
+  "status": "draft",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "alt": "An open cyan system frame and a short statement: You don't start with a CV."
+}

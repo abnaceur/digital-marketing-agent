@@ -1,0 +1,23 @@
+{
+  "campaign": "evergreen",
+  "domain": "master",
+  "series": "visual-world",
+  "platform": "instagram",
+  "format": "1080x1350",
+  "formatKey": "instagram-feed-1080x1350",
+  "visualWorld": "virtual-campus",
+  "composition": "image-first",
+  "intensity": 3,
+  "accent": "cyan",
+  "headline": "VIRTUAL CAMPUS",
+  "support": "Optional short support line.",
+  "status": "approved-reference",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": "official-live-virtual-campus",
+  "syntheticPeople": false,
+  "files": {
+    "svg": "example.svg",
+    "png": "example.png"
+  }
+}

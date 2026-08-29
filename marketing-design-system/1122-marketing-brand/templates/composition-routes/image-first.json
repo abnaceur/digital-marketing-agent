@@ -1,0 +1,23 @@
+{
+  "campaign": "evergreen",
+  "domain": "master",
+  "series": "composition-route",
+  "platform": "instagram",
+  "format": "1080x1350",
+  "formatKey": "instagram-feed-1080x1350",
+  "visualWorld": "documentary-builder",
+  "composition": "image-first",
+  "intensity": 2,
+  "accent": "cyan",
+  "headline": "IMAGE FIRST",
+  "support": "Optional short support line.",
+  "status": "template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": "official-live-hero-film-still",
+  "syntheticPeople": false,
+  "files": {
+    "svg": "image-first.svg",
+    "png": "image-first.png"
+  }
+}

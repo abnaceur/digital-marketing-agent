@@ -1,0 +1,23 @@
+{
+  "campaign": "evergreen",
+  "domain": "master",
+  "series": "master-vertical",
+  "platform": "stories",
+  "format": "1080x1920",
+  "formatKey": "stories-vertical-master-1080x1920",
+  "visualWorld": "system-blueprint",
+  "composition": "serial-frame",
+  "intensity": 2,
+  "accent": "cyan",
+  "headline": "MASTER VERTICAL MASTER",
+  "support": "Optional short support line.",
+  "status": "approved-template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "master-vertical-vertical-master-1080x1920.svg",
+    "png": "master-vertical-vertical-master-1080x1920.png"
+  }
+}

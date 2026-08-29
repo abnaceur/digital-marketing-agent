@@ -1,0 +1,23 @@
+{
+  "campaign": "community",
+  "domain": "community",
+  "series": "campus-pulse",
+  "platform": "instagram",
+  "format": "1080x1350",
+  "formatKey": "instagram-feed-1080x1350",
+  "visualWorld": "virtual-campus",
+  "composition": "image-first",
+  "intensity": 2,
+  "accent": "cyan",
+  "headline": "WORK GETS STRONGER TOGETHER",
+  "support": "",
+  "status": "template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": "official-live-virtual-campus",
+  "syntheticPeople": false,
+  "files": {
+    "svg": "campus-pulse.svg",
+    "png": "campus-pulse.png"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "campaign": "apply",
+  "domain": "apply",
+  "series": "apply-vertical",
+  "platform": "stories",
+  "format": "1080x1920",
+  "formatKey": "stories-vertical-master-1080x1920",
+  "visualWorld": "dimensional-signal",
+  "composition": "serial-frame",
+  "intensity": 4,
+  "accent": "blue",
+  "headline": "APPLY VERTICAL MASTER",
+  "support": "Optional short support line.",
+  "status": "approved-template",
+  "createdAt": "2026-08-29",
+  "version": "v01",
+  "sourceMedia": null,
+  "syntheticPeople": false,
+  "files": {
+    "svg": "apply-vertical-vertical-master-1080x1920.svg",
+    "png": "apply-vertical-vertical-master-1080x1920.png"
+  }
+}

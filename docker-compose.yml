@@ -199,7 +199,7 @@ services:
           'CMD',
           'node',
           '-e',
-          "const h=require('http');const check=(url)=>new Promise((ok,no)=>{const r=h.get(url,res=>{res.resume();res.statusCode<500?ok():no()});r.on('error',no);r.setTimeout(4000,()=>{r.destroy();no()})});Promise.all([check('http://127.0.0.1:3000/public/v1/is-connected'),check('http://127.0.0.1:4200/')]).then(()=>process.exit(0),()=>process.exit(1))",
+          "const h=require('http');const {Connection}=require('@temporalio/client');const check=(url)=>new Promise((ok,no)=>{const r=h.get(url,res=>{res.resume();res.statusCode<500?ok():no()});r.on('error',no);r.setTimeout(4000,()=>{r.destroy();no()})});const pollers=async()=>{const c=await Connection.connect({address:process.env.TEMPORAL_ADDRESS});try{for(const name of ['x','instagram']){const q=await c.workflowService.describeTaskQueue({namespace:'default',taskQueue:{name},taskQueueType:1});if(!q.pollers?.length)throw new Error('No active '+name+' poller')}}finally{await c.close()}};Promise.all([check('http://127.0.0.1:3000/public/v1/is-connected'),check('http://127.0.0.1:4200/'),pollers()]).then(()=>process.exit(0),()=>process.exit(1))",
         ]
       interval: 30s
       timeout: 10s
@@ -210,8 +210,8 @@ services:
       postiz-redis: { condition: service_healthy }
       temporal: { condition: service_healthy }
     networks: [marketing-public, marketing-internal]
-    mem_limit: 2g
-    cpus: 1.00
+    mem_limit: 4g
+    cpus: 2.00
     logging: *default-logging
 
   marketing-minio:
@@ -243,6 +243,11 @@ services:
       MARKETING_DATABASE_URL: postgresql://marketing:${MARKETING_DB_PASSWORD}@marketing-postgres:5432/marketing_agent
       TEMPORAL_ADDRESS: temporal:7233
       POSTIZ_URL: http://postiz:5000/api/public/v1
+      POSTIZ_SUBMISSION_ENABLED: ${POSTIZ_SUBMISSION_ENABLED:-false}
+      POSTIZ_ORGANIZATION_ID: ${POSTIZ_ORGANIZATION_ID:-}
+      POSTIZ_INSTAGRAM_INTEGRATION_ID: ${POSTIZ_INSTAGRAM_INTEGRATION_ID:-}
+      POSTIZ_LINKEDIN_INTEGRATION_ID: ${POSTIZ_LINKEDIN_INTEGRATION_ID:-}
+      POSTIZ_X_INTEGRATION_ID: ${POSTIZ_X_INTEGRATION_ID:-}
       # The API exposes the shared Codex device-login flow from Settings.
     depends_on:
       marketing-postgres: { condition: service_healthy }
@@ -299,6 +304,11 @@ services:
       MARKETING_DATABASE_URL: postgresql://marketing:${MARKETING_DB_PASSWORD}@marketing-postgres:5432/marketing_agent
       TEMPORAL_ADDRESS: temporal:7233
       POSTIZ_URL: http://postiz:5000/api/public/v1
+      POSTIZ_SUBMISSION_ENABLED: ${POSTIZ_SUBMISSION_ENABLED:-false}
+      POSTIZ_ORGANIZATION_ID: ${POSTIZ_ORGANIZATION_ID:-}
+      POSTIZ_INSTAGRAM_INTEGRATION_ID: ${POSTIZ_INSTAGRAM_INTEGRATION_ID:-}
+      POSTIZ_LINKEDIN_INTEGRATION_ID: ${POSTIZ_LINKEDIN_INTEGRATION_ID:-}
+      POSTIZ_X_INTEGRATION_ID: ${POSTIZ_X_INTEGRATION_ID:-}
       # Marketing inference uses the mounted ChatGPT-authenticated Codex CLI session.
     volumes:
       - ${MEDIA_HOST_ROOT:-./materials}:/app/materials

@@ -62,6 +62,17 @@ services:
       traefik.http.routers.postiz.tls: 'true'
       traefik.http.routers.postiz.tls.certresolver: letsencrypt
       traefik.http.services.postiz.loadbalancer.server.port: '5000'
+      # Postiz v2.22.1 routes solely on auth-cookie presence before validating
+      # the token. Expire stale cookies at the unauthenticated landing route so
+      # browsers cannot bounce indefinitely between /auth and the dashboard.
+      traefik.http.routers.postiz-auth-recovery.rule: Host(`postiz.1122.academy`) && Path(`/auth`)
+      traefik.http.routers.postiz-auth-recovery.priority: '200'
+      traefik.http.routers.postiz-auth-recovery.entrypoints: websecure
+      traefik.http.routers.postiz-auth-recovery.tls: 'true'
+      traefik.http.routers.postiz-auth-recovery.tls.certresolver: letsencrypt
+      traefik.http.routers.postiz-auth-recovery.service: postiz
+      traefik.http.routers.postiz-auth-recovery.middlewares: postiz-clear-stale-auth
+      traefik.http.middlewares.postiz-clear-stale-auth.headers.customresponseheaders.Set-Cookie: auth=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax
 
   marketing-minio:
     ports: !override []

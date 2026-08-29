@@ -1,0 +1,31 @@
+{
+  "campaign": "1122-launch-2026",
+  "date": "2026-09-07",
+  "platform": "x",
+  "postId": "1122-LAUNCH-20260907-X-01",
+  "theme": "Sahara",
+  "source": "unique-generated-underlay-plus-deterministic-brand-export",
+  "master": "generated/campaigns/1122-launch-2026/underlays/1122-LAUNCH-20260907-X-01.png",
+  "masterSha256": "45df528f0a2c8f1a5b94824bed30a8a4dbe82fad0ae6bdb660746a9032922f1b",
+  "logo": "official",
+  "logoPath": "brand/logos/primary.png",
+  "logoSha256": "82f1cbfa03051847e0a21f4c628df41ce6e02676a06dd58849df4e9bfaaf7186",
+  "dimensions": {
+    "width": 1600,
+    "height": 900
+  },
+  "outputSha256": "49ad757f1ed4955afafab34353897001083f29120f54b1d57a5a51af009da301",
+  "scheduledAt": "2026-09-07T10:00:00+04:00",
+  "qa": "PASSED_VISUAL_INSPECTION",
+  "provenance": [
+    "user production brief dated 2026-08-28",
+    "context/1122.md",
+    "context/philosophy.md",
+    "context/positioning.md",
+    "context/programs.md",
+    "brand/BRAND.md",
+    "https://1122.academy/ verified 2026-08-28T10:04:00Z",
+    "https://1122.academy/sahara verified 2026-08-28T10:04:00Z",
+    "https://apply.1122.academy/ verified 2026-08-28T10:04:00Z"
+  ]
+}

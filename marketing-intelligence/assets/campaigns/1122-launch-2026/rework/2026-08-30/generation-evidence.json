@@ -1,0 +1,25 @@
+{
+  "date": "2026-08-30",
+  "theme": "What Is a Builder",
+  "postId": "1122-LAUNCH-20260830-IG-01",
+  "platform": "INSTAGRAM",
+  "generator": "built-in image generation tool",
+  "authenticMediaChecked": true,
+  "authenticMediaAvailable": false,
+  "classification": "generated campaign artwork; not an actual 1122 learner or facility",
+  "promptSummary": "One young adult builder at a modest workspace, viewed from behind, studying a split screen with a 3D IoT device model on one half and a software codebase on the other; documentary realism; title-safe upper area; no generated branding or promotional text.",
+  "underlay": {
+    "path": "instagram/what-is-a-builder-iot-v2.png",
+    "sha256": "0601e1a82d5c759b6277d070f97d9b5829fe3ccd298d86dda3fbde260efa4f16",
+    "qa": "UNDERLAY_VISUAL_QA_PASSED"
+  },
+  "brandedExport": {
+    "path": "generated/campaigns/1122-launch-2026/2026-08-30/instagram/1122-LAUNCH-20260830-IG-01.png",
+    "sha256": "cd33248ca79e1825004112c3a8c54b058884a75834c2e28f52d2dc9a9cdcbccc",
+    "mediaAssetId": "45d98de3-8de1-573d-a30b-170b259b23ad",
+    "qa": "PASSED_VISUAL_INSPECTION"
+  },
+  "brandingStatus": "DETERMINISTIC_OFFICIAL_LOGO_AND_TYPE_EXPORT_QA_PASSED",
+  "attachmentStatus": "ATTACHED_TO_ONLINE_INSTAGRAM_CONTENT_VARIANT",
+  "approvalStatus": "READY_FOR_EDITORIAL_REVIEW"
+}

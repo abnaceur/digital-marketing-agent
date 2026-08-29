@@ -1,0 +1,974 @@
+{
+  "id": "1122-launch-2026",
+  "name": "YOU WERE NEVER MEANT TO WAIT.",
+  "timezone": "Asia/Dubai",
+  "period": {
+    "start": "2026-08-28",
+    "end": "2026-09-16"
+  },
+  "approvalMode": "MANUAL",
+  "sourceProvenance": [
+    "user production brief dated 2026-08-28",
+    "context/1122.md",
+    "context/philosophy.md",
+    "context/positioning.md",
+    "context/programs.md",
+    "brand/BRAND.md",
+    "https://1122.academy/ verified 2026-08-28T10:04:00Z",
+    "https://1122.academy/sahara verified 2026-08-28T10:04:00Z",
+    "https://apply.1122.academy/ verified 2026-08-28T10:04:00Z"
+  ],
+  "conditionalDecisions": {
+    "gameOne": "Not publicly verified; replaced with the verified challenge-based Apply entry flow without mechanics.",
+    "gameTwo": "Not publicly verified; replaced with the verified Sahara selection behaviors without mechanics.",
+    "capacity": "100 seats not verified; replaced with a non-numerical cohort message.",
+    "builderChallenge": "No approved challenge found; replaced with a non-assessment builder prompt.",
+    "september15": "September 16 opening date not verified; uses SAHARA IS COMING.",
+    "september16": "Apply is already live and returns HTTP 200; uses ENTER SAHARA with the real Apply URL, without claiming a September 16 opening."
+  },
+  "posts": [
+    {
+      "id": "1122-LAUNCH-20260828-IG-01",
+      "date": "2026-08-28",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-08-28T18:30:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "Wait for Instructions",
+      "headline": "WAIT FOR INSTRUCTIONS?",
+      "body": "Or start figuring it out.",
+      "copy": "At 1122, incomplete instructions can be part of the work.\n\nDefine what a useful result would be. Make a first attempt. Test it. Explain the next move.\n\nWaiting produces no evidence.\n\nBUILD.\n\n1122\nBe or Be.",
+      "underlay": "curiosity",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-28/instagram/1122-LAUNCH-20260828-IG-01.png",
+        "sha256": "89c4895485578ee41d21f232dbfc908cbda42283d89e45b80b8a6d9df8a5f8a1",
+        "mediaAssetId": "6edee410-5461-50e1-b90b-8d4d30984b83",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260828-X-01",
+      "date": "2026-08-28",
+      "platform": "X",
+      "scheduledAt": "2026-08-28T18:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "Wait for Instructions",
+      "headline": "WAIT FOR INSTRUCTIONS?",
+      "body": "Start figuring it out.",
+      "copy": "At 1122, incomplete instructions can be part of the work. Define a useful result. Make an attempt. Test it. Explain the next move.\n\nWaiting produces no evidence.",
+      "underlay": "curiosity",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-28/x/1122-LAUNCH-20260828-X-01.png",
+        "sha256": "5fb19744560492ada5e6368177709d0e01f182d2c99a4e8ecf6eba6e7f2fba8c",
+        "mediaAssetId": "7eea2402-401c-5c09-ad27-1ca12bb0e8a8",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260829-IG-01",
+      "date": "2026-08-29",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-08-29T19:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "AI Changed the Question",
+      "headline": "AI CHANGED THE QUESTION.",
+      "body": "Answers are abundant. Judgment is not.",
+      "copy": "AI can generate an answer. A 1122 project keeps asking: Does it address the actual problem? What happens when the input changes? Which part did you verify yourself?\n\nGeneration is the beginning. Judgment stays with the builder.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-29/instagram/1122-LAUNCH-20260829-IG-01.png",
+        "sha256": "8567a76560fbfff8c767873b9d7efd4dd61d191d61fb2f7596a31ae07675517f",
+        "mediaAssetId": "f4456835-4d96-561e-9756-fb13daed335f",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260829-X-01",
+      "date": "2026-08-29",
+      "platform": "X",
+      "scheduledAt": "2026-08-29T10:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "AI Changed the Question",
+      "headline": "AI CHANGED THE QUESTION.",
+      "body": "What will you verify and build?",
+      "copy": "AI can generate an answer. It cannot take responsibility for whether you asked the right question, tested a changed input, or understood the failure.\n\nThat remains builder work.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-29/x/1122-LAUNCH-20260829-X-01.png",
+        "sha256": "590fd7b720194fe8511f8e4f33c086dd8c84dae32a0cdd91292d732f82518f3f",
+        "mediaAssetId": "c298161d-f0f2-5721-98b4-7c7a54c64ddb",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260829-X-02",
+      "date": "2026-08-29",
+      "platform": "X",
+      "scheduledAt": "2026-08-29T19:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "AI Changed the Question",
+      "headline": "THE BUILDER STILL DECIDES.",
+      "body": "Ask. Verify. Choose. Build.",
+      "copy": "A 1122 project does not end when AI returns an answer. Run the test. Change the input. Inspect the failure. Explain why the result should be trusted.\n\nThen decide what to build next.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-29/x/1122-LAUNCH-20260829-X-02.png",
+        "sha256": "c1d4a2eb9d3525380c74b12092d74d34a953b605a319ccbc48cec4a2fc145182",
+        "mediaAssetId": "8adf796c-cf1c-5400-91a7-53b7ae65f0e8",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260830-IG-01",
+      "date": "2026-08-30",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-08-30T19:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "What Is a Builder",
+      "headline": "WHAT IS A BUILDER?",
+      "body": "Turn uncertainty into something that works.",
+      "copy": "At 1122, a builder turns uncertainty into something another person can inspect.\n\nProblem → Research → Choose → Build → Test → Fail → Adapt → Deliver.\n\nThe result matters. So does your ability to explain the decisions behind it.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-30/instagram/1122-LAUNCH-20260830-IG-01.png",
+        "sha256": "cd33248ca79e1825004112c3a8c54b058884a75834c2e28f52d2dc9a9cdcbccc",
+        "mediaAssetId": "45d98de3-8de1-573d-a30b-170b259b23ad",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260830-X-01",
+      "date": "2026-08-30",
+      "platform": "X",
+      "scheduledAt": "2026-08-30T10:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "What Is a Builder",
+      "headline": "WHAT IS A BUILDER?",
+      "body": "Understanding becomes action.",
+      "copy": "A 1122 builder turns uncertainty into something that works and can be inspected. Research what you do not know. Choose. Build. Test. Then explain the decision that survived the test.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-30/x/1122-LAUNCH-20260830-X-01.png",
+        "sha256": "97df6d67ae247ec528a454a11afc55b621910f04c09efaf2c622aa635eafe66c",
+        "mediaAssetId": "ea4722fb-4feb-5c0e-9c53-df9bf9fa1ca2",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260830-X-02",
+      "date": "2026-08-30",
+      "platform": "X",
+      "scheduledAt": "2026-08-30T19:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "What Is a Builder",
+      "headline": "BUILD. TEST. ADAPT.",
+      "body": "Then deliver.",
+      "copy": "A working artifact can still hide weak understanding. At 1122, builders also expose the reasoning: what failed, what changed, and why the next version should hold up.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-30/x/1122-LAUNCH-20260830-X-02.png",
+        "sha256": "eaca18e879fe9e8acb485da2c755cecb9e3c6979d3072e37e64f9d9d81d2bc41",
+        "mediaAssetId": "479169dc-19c3-553a-8daf-d8f6bc276d60",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260831-IG-01",
+      "date": "2026-08-31",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-08-31T19:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "Ambiguity",
+      "headline": "REAL PROBLEMS DON'T COME WITH INSTRUCTIONS.",
+      "body": "You still have to make the next move.",
+      "copy": "At 1122, ambiguity is not removed before the project begins.\n\nWrite down the assumption. Choose one test that could prove it wrong. Let another builder inspect the reasoning. Use the evidence to make the next move.",
+      "underlay": "curiosity",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-31/instagram/1122-LAUNCH-20260831-IG-01.png",
+        "sha256": "ff0d5e9bcc402f416213b851708ffb2426bf8f8210d42a56054c873a688e09a9",
+        "mediaAssetId": "6641d224-c5e4-55ec-8392-ee72b05e3339",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260831-X-01",
+      "date": "2026-08-31",
+      "platform": "X",
+      "scheduledAt": "2026-08-31T10:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "Ambiguity",
+      "headline": "NO PERFECT BRIEF.",
+      "body": "The work still has to move.",
+      "copy": "A 1122 project can begin before the brief is complete. Make the uncertainty visible: state the assumption, choose a test that could break it, and let the result narrow the next decision.",
+      "underlay": "curiosity",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-31/x/1122-LAUNCH-20260831-X-01.png",
+        "sha256": "b19a5e303fdfc1b5efdec7f00ca30e84f144ee4bce12b97087daf35c40fd5077",
+        "mediaAssetId": "3154adcb-9f15-579c-ad52-622b686058c8",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260831-X-02",
+      "date": "2026-08-31",
+      "platform": "X",
+      "scheduledAt": "2026-08-31T19:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "Ambiguity",
+      "headline": "MAKE THE NEXT MOVE.",
+      "body": "Evidence beats certainty theater.",
+      "copy": "Ambiguity is not permission for random action. At 1122, the builder has to show the chain: assumption → test → evidence → next decision. Peers can challenge every link.",
+      "underlay": "curiosity",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-08-31/x/1122-LAUNCH-20260831-X-02.png",
+        "sha256": "f014dd01072df4559c91e456f0b92d6200064a6e2172dea6edc66334bc978ef2",
+        "mediaAssetId": "9702d3d2-6358-5e61-ba77-60b106f9ec38",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260901-IG-01",
+      "date": "2026-09-01",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-01T19:30:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "Stop Waiting for Permission",
+      "headline": "STOP WAITING FOR PERMISSION.",
+      "body": "BUILD.",
+      "copy": "The first endpoint returns 200 on the expected input. Good.\n\nNow change the input. Hand the repository to a peer without a walkthrough. Ask them to reproduce the result. Defend the assumption that failed.\n\nAt 1122, readiness is evidence that survives inspection.\n\nBUILD.\n1122. Be or Be.",
+      "underlay": "curiosity",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-01/instagram/1122-LAUNCH-20260901-IG-01.png",
+        "sha256": "54b7539d56c20db157c32624ba0a86547f57d4178802b03d9f09b70f59274c70",
+        "mediaAssetId": "88f186f1-9672-591d-ac56-e4fe8a43ee01",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260901-X-01",
+      "date": "2026-09-01",
+      "platform": "X",
+      "scheduledAt": "2026-09-01T19:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "Stop Waiting for Permission",
+      "headline": "STOP WAITING FOR PERMISSION.",
+      "body": "BUILD.",
+      "copy": "Permission cannot tell you whether the build holds up.\n\nA changed input can. A peer reproducing the result can. Your explanation of the failed assumption can.\n\nBuild evidence another person can inspect.",
+      "underlay": "curiosity",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-01/x/1122-LAUNCH-20260901-X-01.png",
+        "sha256": "b9de04695f5400a29dbef1b66a9ba4594aeeec83c3c722ce03eac5ab3c393176",
+        "mediaAssetId": "f33393c1-3d91-52c1-b23b-e8e4647b01a0",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260902-IG-01",
+      "date": "2026-09-02",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-02T19:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "Sahara Teaser",
+      "headline": "SAHARA IS COMING.",
+      "body": "Wanting to build is a claim. The work makes it visible.",
+      "copy": "Wanting to build is a claim.\n\nA difficult project leaves evidence: how you begin, what you do after failure, whether feedback changes the next attempt, and whether you return ready to continue.\n\nSoon, those patterns will have a name.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-02/instagram/1122-LAUNCH-20260902-IG-01.png",
+        "sha256": "b86cbc5f8c23eb3b12ddf56d13da7a4257e848603d45b71f6263bd698c7bab26",
+        "mediaAssetId": "36d88212-e223-58e2-abc3-603d9fad653a",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260902-X-01",
+      "date": "2026-09-02",
+      "platform": "X",
+      "scheduledAt": "2026-09-02T19:00:00+04:00",
+      "phase": "CURIOSITY",
+      "theme": "Sahara Teaser",
+      "headline": "SAHARA IS COMING.",
+      "body": "The work makes patterns visible.",
+      "copy": "A hard project reveals more than intention.\n\nHow did you begin? What changed after failure? Did feedback improve the next attempt? Did you return ready to continue?\n\nSoon, those patterns will have a name.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-02/x/1122-LAUNCH-20260902-X-01.png",
+        "sha256": "9af423e4b3eedffbe6501307557d90c6613e4547ee47fb95fa7ef9098c6dab6c",
+        "mediaAssetId": "61f302aa-07e6-5766-ae69-71128e2c7550",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260903-IG-01",
+      "date": "2026-09-03",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-03T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "What Is 1122",
+      "headline": "WHAT IS 1122?",
+      "body": "A project-based environment for developing builders.",
+      "copy": "1122 is a project-based environment for developing builders.\n\nApply → Sahara → Selection → Common Core → Builder.\n\nYou learn through unfamiliar problems, projects, peers, evaluation, AI, and iteration.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-03/instagram/1122-LAUNCH-20260903-IG-01.png",
+        "sha256": "93cd2fc3964f3f1d5b55b969561738471706d22475f8578a216a0666df7cb875",
+        "mediaAssetId": "08744917-6014-59e5-b324-d5db91bccc39",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260903-X-01",
+      "date": "2026-09-03",
+      "platform": "X",
+      "scheduledAt": "2026-09-03T10:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "What Is 1122",
+      "headline": "WHAT IS 1122?",
+      "body": "A place where builders develop through work.",
+      "copy": "1122 is a project-based environment where builders solve unfamiliar problems, work with others, use AI as a tool, test what they create, and remain responsible for understanding it.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-03/x/1122-LAUNCH-20260903-X-01.png",
+        "sha256": "bd9b20aebaff490354cc77d2b93fcf2ed1b4e48128cfd3c8650a25e327858e2d",
+        "mediaAssetId": "f755b335-55d9-567b-8c15-a38fce892d9e",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260903-X-02",
+      "date": "2026-09-03",
+      "platform": "X",
+      "scheduledAt": "2026-09-03T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "What Is 1122",
+      "headline": "APPLY → SAHARA → CORE",
+      "body": "Then keep building.",
+      "copy": "The public 1122 path is clear: Apply → Sahara → selection → Common Core.\n\nThe standard throughout is the same: learn, build, test, explain, adapt.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-03/x/1122-LAUNCH-20260903-X-02.png",
+        "sha256": "ce644d4a98c4dfc83abd40194191e540ff07c33618d2137fc66372172bb529b7",
+        "mediaAssetId": "dc4a46ad-5368-5eac-a95c-2731b3a62634",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260904-IG-01",
+      "date": "2026-09-04",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-04T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Apply",
+      "headline": "YOU DON'T START WITH A CV.",
+      "body": "Start with how you respond to a challenge.",
+      "copy": "1122 Apply is a challenge-based entry point.\n\nResearch. Test. Fail. Adapt. Keep moving.\n\nThe selection begins with what you do, not a list of claims about yourself.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-04/instagram/1122-LAUNCH-20260904-IG-01.png",
+        "sha256": "d40c5b40695c76b1d8c42f487e0d2bc7b835eadbfb5a221db014029580ea037b",
+        "mediaAssetId": "a089c634-d091-5fd5-9374-c012393f16fc",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260904-X-01",
+      "date": "2026-09-04",
+      "platform": "X",
+      "scheduledAt": "2026-09-04T10:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Apply",
+      "headline": "START WITH WHAT YOU DO.",
+      "body": "The Apply flow is challenge-based.",
+      "copy": "1122 Apply is a challenge-based entry point designed around research, testing, failure, adaptation, and persistence. No assessment solutions need to be advertised. Your response is the point.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-04/x/1122-LAUNCH-20260904-X-01.png",
+        "sha256": "2642964272f786ad91fd0f475c4d10cf13defc0e9249686452f73024fc3569a9",
+        "mediaAssetId": "f9388173-f893-5a53-bc19-14935ab8c164",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260904-X-02",
+      "date": "2026-09-04",
+      "platform": "X",
+      "scheduledAt": "2026-09-04T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Apply",
+      "headline": "CLAIMS ARE EASY.",
+      "body": "Work leaves evidence.",
+      "copy": "Before telling us what you can do, start doing.\n\nThat is the useful difference between a profile and a selection built around behavior.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-04/x/1122-LAUNCH-20260904-X-02.png",
+        "sha256": "5733217497bf209f9449a1c0e274d298c592d34b6a8de0d47f6c5f06d76bbe00",
+        "mediaAssetId": "471fd550-1c6c-5719-95ee-7ee5d406f55a",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260905-IG-01",
+      "date": "2026-09-05",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-05T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Discovery",
+      "headline": "DISCOVERY COMES FIRST.",
+      "body": "Research before you reach for instructions.",
+      "copy": "The public Apply flow does not publish its challenge mechanics. What it does make clear is the behavior: research, test, fail, adapt, and keep moving.\n\nDiscovery is part of selection.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-05/instagram/1122-LAUNCH-20260905-IG-01.png",
+        "sha256": "881f870ea9cde7215d07668e768238c937605ce1b95eb4c05ef7f3f5fbe0de2c",
+        "mediaAssetId": "a077b240-414e-5d94-8267-e473984db489",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260905-X-01",
+      "date": "2026-09-05",
+      "platform": "X",
+      "scheduledAt": "2026-09-05T10:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Discovery",
+      "headline": "DISCOVERY IS PART OF THE WORK.",
+      "body": "No answer key required.",
+      "copy": "When the path is unfamiliar, discovery is work. You identify what you do not know, investigate it, interact with the environment, and persist long enough to make a better move.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-05/x/1122-LAUNCH-20260905-X-01.png",
+        "sha256": "65eedc53a7259102a0c4a8a1240b06f27889c3ecd8c5ca1cf793206ced37f387",
+        "mediaAssetId": "1d8bfaf1-c9f8-5a48-a6e0-cd9ea3f373b8",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260906-IG-01",
+      "date": "2026-09-06",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-06T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Adaptation",
+      "headline": "ADAPT UNDER CONSTRAINTS.",
+      "body": "Your next attempt should carry evidence from the last one.",
+      "copy": "A test fails after one input changes.\n\nDo you rewrite everything, or isolate the assumption that broke?\n\nAdaptation is not movement for its own sake. The next attempt should carry evidence from the last one.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-06/instagram/1122-LAUNCH-20260906-IG-01.png",
+        "sha256": "2069c9a50d6cff1b08d6e1c304044f9dba35ad2c14308d250c76e0371f78063f",
+        "mediaAssetId": "995f9e9d-f469-586c-9ea4-e9ba36295bab",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260906-X-01",
+      "date": "2026-09-06",
+      "platform": "X",
+      "scheduledAt": "2026-09-06T10:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Adaptation",
+      "headline": "FAILURE SHOULD CHANGE THE NEXT MOVE.",
+      "body": "Adapt from evidence.",
+      "copy": "A changed input breaks the build. Before rewriting everything, locate the assumption that failed. Isolate one variable. Run the test again.\n\nThe useful question is not whether you changed something. It is whether you changed the right thing.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-06/x/1122-LAUNCH-20260906-X-01.png",
+        "sha256": "94830c2daf58369396a2c44b84e9bc9df7257ab33aa17aad9baab8f4fd5e38a9",
+        "mediaAssetId": "af782c07-9ea4-56c1-8629-e41cd3e55ccd",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260906-X-02",
+      "date": "2026-09-06",
+      "platform": "X",
+      "scheduledAt": "2026-09-06T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Adaptation",
+      "headline": "PERSISTENCE IS NOT REPETITION.",
+      "body": "Learn, then try again.",
+      "copy": "Repeating the same attempt is activity, not persistence.\n\nKeep the failed test. State what it disproved. Change one decision. Then make the next result answer the previous failure.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-06/x/1122-LAUNCH-20260906-X-02.png",
+        "sha256": "fcf04ad6a0d1ff64e26d458fb4d24becc3d3a0aad7d5400c3a1366b23a7e2f32",
+        "mediaAssetId": "216de412-98a7-52df-963d-ef855d3e150f",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260907-IG-01",
+      "date": "2026-09-07",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-07T19:30:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Sahara",
+      "headline": "SAHARA",
+      "body": "21 days to reveal how you learn.",
+      "copy": "21 days.\n\nBuild. Fail. Learn. Adapt. Build again.\n\nSahara is the 1122 selection experience where patterns become visible across repeated project-based challenges.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-07/instagram/1122-LAUNCH-20260907-IG-01.png",
+        "sha256": "5e4f7193edc2e8aa1ed3dd4b91a615f919179aab395e4c9a151cf8e7fd79c69c",
+        "mediaAssetId": "fbcc1ec8-b3d1-5f7f-89db-9936b0b46f3f",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260907-X-01",
+      "date": "2026-09-07",
+      "platform": "X",
+      "scheduledAt": "2026-09-07T10:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Sahara",
+      "headline": "SAHARA",
+      "body": "21 days to prove you can adapt.",
+      "copy": "Sahara is a 21-day selection experience. Repeated project-based challenges make visible how you learn, build, persist, collaborate, and respond to feedback.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-07/x/1122-LAUNCH-20260907-X-01.png",
+        "sha256": "49ad757f1ed4955afafab34353897001083f29120f54b1d57a5a51af009da301",
+        "mediaAssetId": "84f823da-4ec3-5a7c-a6bd-207014f7484a",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260907-X-02",
+      "date": "2026-09-07",
+      "platform": "X",
+      "scheduledAt": "2026-09-07T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Sahara",
+      "headline": "BUILD. FAIL. ADAPT.",
+      "body": "Return ready to continue.",
+      "copy": "Sahara gives you time to struggle, receive feedback, change your approach, and show consistency. A failed attempt matters when it improves the next one.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-07/x/1122-LAUNCH-20260907-X-02.png",
+        "sha256": "78678f6f51e93ab2ba2cd873cb274564117ab555116efc991798d1ba2a952df6",
+        "mediaAssetId": "650d6e68-a503-5d61-a992-53a341aae144",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260908-IG-01",
+      "date": "2026-09-08",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-08T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Learning Loop",
+      "headline": "HOW DO YOU LEARN WITHOUT THE ANSWER?",
+      "body": "Projects. Research. Peers. Tests. Defense. Iteration.",
+      "copy": "A project gives the question weight. Research gives you options. A first build gives peers something concrete to test. Defense makes the reasoning visible.\n\nThen iteration has a purpose: answer the failure, not decorate the attempt.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-08/instagram/1122-LAUNCH-20260908-IG-01.png",
+        "sha256": "f59c85b1d97e33fa8f22cfb38695cd78e0b6763bd15fd1409bdb172066572d64",
+        "mediaAssetId": "90bd7659-418a-5806-830d-0d70053dc341",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260908-X-01",
+      "date": "2026-09-08",
+      "platform": "X",
+      "scheduledAt": "2026-09-08T10:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "Learning Loop",
+      "headline": "LEARN THROUGH THE LOOP.",
+      "body": "Project → test → feedback → iteration.",
+      "copy": "At 1122, the project comes before the complete explanation. Research and AI help you investigate. A peer tries to break the reasoning. You defend the decision.\n\nThe next version has to answer what the review exposed.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-08/x/1122-LAUNCH-20260908-X-01.png",
+        "sha256": "f2846abfd00f9ef0744de142c3138f064e6da0cd9e9e720c71e221317f18c014",
+        "mediaAssetId": "1123effe-fde3-5932-bfa1-05624644487c",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260909-IG-01",
+      "date": "2026-09-09",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-09T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "After Sahara",
+      "headline": "SAHARA IS THE BEGINNING.",
+      "body": "Pass selection. Enter the Common Core.",
+      "copy": "Sahara is the gate.\n\nPass selection → enter the Common Core → keep developing as a builder through increasingly demanding work.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-09/instagram/1122-LAUNCH-20260909-IG-01.png",
+        "sha256": "e7c359852280e24290a3f06bf9de2e352b825ad123bb969ff73b0526530989e1",
+        "mediaAssetId": "3637b267-0b96-5dee-8353-020048f4fc54",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260909-X-01",
+      "date": "2026-09-09",
+      "platform": "X",
+      "scheduledAt": "2026-09-09T10:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "After Sahara",
+      "headline": "SAHARA IS THE GATE.",
+      "body": "Pass selection. Enter the Core.",
+      "copy": "Sahara is the beginning. Pass selection and enter the 1122 Common Core, where project work, evaluation, peer interaction, AI-assisted building, and responsibility continue.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-09/x/1122-LAUNCH-20260909-X-01.png",
+        "sha256": "23524da2842cb4e04909a237dd42954872bc5b74c4ab402ec4ab83d51992296d",
+        "mediaAssetId": "1566ed0d-1dae-527c-92b0-d032154d3557",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260909-X-02",
+      "date": "2026-09-09",
+      "platform": "X",
+      "scheduledAt": "2026-09-09T19:00:00+04:00",
+      "phase": "REVEAL",
+      "theme": "After Sahara",
+      "headline": "THE STANDARD CONTINUES.",
+      "body": "Build. Explain. Defend. Improve.",
+      "copy": "Selection is not the finish line. The Common Core keeps asking for working systems, visible reasoning, peer review, defense, and revision.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-09/x/1122-LAUNCH-20260909-X-02.png",
+        "sha256": "0da2cea14256f28ad54256b996d5011ca849117a8dae9249121b86af709c4ec9",
+        "mediaAssetId": "64e232aa-160a-593b-af7b-a9c69c0384f5",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260910-IG-01",
+      "date": "2026-09-10",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-10T19:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Who Is Sahara For",
+      "headline": "WHO IS SAHARA FOR?",
+      "body": "Curious. Persistent. Responsible for the work.",
+      "copy": "Sahara is a 21-day selection experience built around repeated project challenges.\n\nIt favors behaviors you can observe: returning after failure, asking a precise question, helping a peer without taking over, and defending your own decisions.\n\nAnyone aged 18 or older can apply. No degree or technical background is required.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-10/instagram/1122-LAUNCH-20260910-IG-01.png",
+        "sha256": "0539d22cb2bb6c317d8b15447976fb6aa413300015879883bc1a713268262873",
+        "mediaAssetId": "41a9c22b-ae08-5682-9555-fef742534547",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260910-X-01",
+      "date": "2026-09-10",
+      "platform": "X",
+      "scheduledAt": "2026-09-10T10:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Who Is Sahara For",
+      "headline": "BEHAVIOR OVER CREDENTIALS.",
+      "body": "Curious. Persistent. Responsible.",
+      "copy": "Sahara looks for patterns across repeated work: Do you return after failure? Ask a precise question? Help a peer without taking over? Defend the decision you made?\n\nAnyone aged 18 or older can apply. No degree or technical background is required.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-10/x/1122-LAUNCH-20260910-X-01.png",
+        "sha256": "a0710db4cb0deaac3289b8ea71d52965e87b824a79fcd9f3f2f0e7b3b4f76c90",
+        "mediaAssetId": "80d0edca-7204-54c3-ad45-956817830d7d",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260911-IG-01",
+      "date": "2026-09-11",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-11T19:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Fit",
+      "headline": "SAHARA MAY NOT BE FOR YOU.",
+      "body": "The environment asks you to operate, not consume.",
+      "copy": "A walkthrough can help you learn a technique. Sahara also needs to see what happens when the walkthrough ends.\n\nIf you want every decision prescribed, every answer guaranteed, or every failure resolved for you, the selection may not fit what you are looking for.\n\nYour attempt, explanation, and next move remain yours.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-11/instagram/1122-LAUNCH-20260911-IG-01.png",
+        "sha256": "f90c9210ce364fe99793c55fcfadbb8eb8cc71cf3d55dfeebb07a13ac530a96b",
+        "mediaAssetId": "9a898faf-5664-5f0b-9ace-69f0c7452ae9",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260911-X-01",
+      "date": "2026-09-11",
+      "platform": "X",
+      "scheduledAt": "2026-09-11T10:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Fit",
+      "headline": "OWNERSHIP IS REQUIRED.",
+      "body": "Sahara may not fit everyone.",
+      "copy": "A walkthrough can teach a technique. Sahara also needs to see your decision when the walkthrough ends.\n\nIf you want every answer guaranteed or every failure resolved for you, the selection may not fit what you are looking for.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-11/x/1122-LAUNCH-20260911-X-01.png",
+        "sha256": "bf23ae5b5107fb9d681cb9942d58f40843e2415b5a0280b89a373b1952a6cd08",
+        "mediaAssetId": "c9f17e5e-5ab3-5dfe-a24f-4f056123cb9e",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260911-X-02",
+      "date": "2026-09-11",
+      "platform": "X",
+      "scheduledAt": "2026-09-11T19:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Fit",
+      "headline": "THE WORK WILL ASK BACK.",
+      "body": "Can you explain the decision?",
+      "copy": "Change the condition. Does the shortcut still hold?\n\nIf it fails, reproduce the failure. Explain the choice. Make the next attempt answer what the first one did not.\n\nThat response remains yours.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-11/x/1122-LAUNCH-20260911-X-02.png",
+        "sha256": "3c18c6b51b7366c7e1e017d9f07ac98a22fce881086bc45ee22050e487dc8f2e",
+        "mediaAssetId": "c950a799-b9e6-58d0-a945-6f1c23dca2b6",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260912-IG-01",
+      "date": "2026-09-12",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-12T19:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Cohort",
+      "headline": "A COHORT OF BUILDERS.",
+      "body": "The standard is behavior, not manufactured scarcity.",
+      "copy": "No invented seat count. The useful standard is visible work.\n\nCan another builder reproduce your test? Can a peer trace the decision? Does feedback change the next attempt?\n\nThat is how a cohort becomes more than a list of names.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-12/instagram/1122-LAUNCH-20260912-IG-01.png",
+        "sha256": "21fcc6f445f5f05f3536f4bf5157df11d23d19e61c88323c6d6e8e996672c099",
+        "mediaAssetId": "fdc9ad62-8375-52bf-9551-662391b79323",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260912-X-01",
+      "date": "2026-09-12",
+      "platform": "X",
+      "scheduledAt": "2026-09-12T10:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Cohort",
+      "headline": "NO FAKE SCARCITY.",
+      "body": "Build a serious cohort.",
+      "copy": "A serious cohort needs visible work, not an invented number.\n\nCan peers reproduce the test? Trace the decision? Challenge the evidence? Does review improve the next attempt?\n\nThat is a standard people can inspect.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-12/x/1122-LAUNCH-20260912-X-01.png",
+        "sha256": "12102cd0c299c8c0950ff11e8b9cbb785609c84320e1f3134edf32ed82d97bd9",
+        "mediaAssetId": "7314eb30-1080-5b03-85c9-09321c1f9208",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260913-IG-01",
+      "date": "2026-09-13",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-13T19:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Builder Prompt",
+      "headline": "BUILD SOMETHING SMALL.",
+      "body": "Then explain what the first attempt taught you.",
+      "copy": "Choose one small problem and one constraint. Define the result before you build.\n\nAfter the first test, keep three lines: what failed, what the failure disproved, and the one decision you will change next.\n\nThe second move is the useful record.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-13/instagram/1122-LAUNCH-20260913-IG-01.png",
+        "sha256": "ba08ae36120a2d4d5b9811f856bce9bb2680488d35c1272fa7c91636b00f6904",
+        "mediaAssetId": "925978d5-ab03-5444-8575-40e5542cc354",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260913-X-01",
+      "date": "2026-09-13",
+      "platform": "X",
+      "scheduledAt": "2026-09-13T10:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Builder Prompt",
+      "headline": "BUILD SOMETHING SMALL.",
+      "body": "Let the attempt teach you.",
+      "copy": "Choose one small problem and one constraint. Define the result before you build.\n\nAfter the test, write three lines: what failed, what that disproved, and the one decision you will change next.",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-13/x/1122-LAUNCH-20260913-X-01.png",
+        "sha256": "8923d39aa8249dfdbf741def64dd7203d2636e5773b89195aea9172878681b05",
+        "mediaAssetId": "ad63f2d6-899b-59f3-a3d3-12bf828452bc",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260913-X-02",
+      "date": "2026-09-13",
+      "platform": "X",
+      "scheduledAt": "2026-09-13T19:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Builder Prompt",
+      "headline": "THE SECOND MOVE MATTERS.",
+      "body": "What changed after the test?",
+      "copy": "The artifact is one record. The decision after failure is another.\n\nWhat did the test disprove? Which assumption changes now? What will the next attempt answer that the first one could not?",
+      "underlay": "reveal",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-13/x/1122-LAUNCH-20260913-X-02.png",
+        "sha256": "b9aea1330435dd65966ac1312b6b23351e0e0d65cc18d7f91636eda62a1cdc73",
+        "mediaAssetId": "4eaf9d1b-e233-55f7-9fc7-1c1d770b8652",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260914-IG-01",
+      "date": "2026-09-14",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-14T19:30:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Candidate Question",
+      "headline": "WHAT WOULD YOU BUILD IF YOU STOPPED WAITING?",
+      "body": "Name the problem. Make the first move.",
+      "copy": "The product name is not the answer.\n\nBring four lines: the problem, the constraint, the first test, and the result that would make you abandon your current idea.\n\nA builder should know what evidence could change the build before defending the build itself.",
+      "underlay": "curiosity",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-14/instagram/1122-LAUNCH-20260914-IG-01.png",
+        "sha256": "222a194d61c7f006931a8e022cb4a2cd3b6c8ff95ad873ac3665210b366595b3",
+        "mediaAssetId": "a188a004-6d15-5280-8bc3-f2796cfb882c",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260914-X-01",
+      "date": "2026-09-14",
+      "platform": "X",
+      "scheduledAt": "2026-09-14T10:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Candidate Question",
+      "headline": "WHAT WOULD YOU BUILD?",
+      "body": "If you stopped waiting.",
+      "copy": "What would you build if you stopped waiting?\n\nAnswer with four lines: problem, constraint, first test, and the result that would make you abandon the idea.\n\nIf no evidence could change your mind, you have a pitch, not a test.",
+      "underlay": "curiosity",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-14/x/1122-LAUNCH-20260914-X-01.png",
+        "sha256": "fab8c86155254fd457347ee00854bec71205a4744a5116586945051644231627",
+        "mediaAssetId": "0a52e9c9-4504-5a21-b7a7-70d91b465cb2",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260914-X-02",
+      "date": "2026-09-14",
+      "platform": "X",
+      "scheduledAt": "2026-09-14T19:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Candidate Question",
+      "headline": "NAME THE PROBLEM.",
+      "body": "Then make the first move.",
+      "copy": "Name the problem without naming a product. Add one constraint. Choose a test that could prove your understanding wrong.\n\nThen write the result that would make you stop building the current idea and investigate again.",
+      "underlay": "curiosity",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-14/x/1122-LAUNCH-20260914-X-02.png",
+        "sha256": "2a9c5679f4d89ffa83ea9e773f02e1a94cfff3a9ef4406eb2072024f84bc9e98",
+        "mediaAssetId": "efed3851-7ee7-5602-aa8b-92b2b367dcb3",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260915-IG-01",
+      "date": "2026-09-15",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-15T19:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Coming Soon",
+      "headline": "SAHARA IS COMING.",
+      "body": "21 days to reveal how you learn.",
+      "copy": "Sahara is coming.\n\n21 days of project-based challenges designed to reveal how you learn, build, persist, collaborate, and adapt.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-15/instagram/1122-LAUNCH-20260915-IG-01.png",
+        "sha256": "729204a3431572deff82aad650ec8548e6be3f9bdf56071d6e94b14422d0158e",
+        "mediaAssetId": "b62ca722-b2c5-5f2d-92eb-c17d259a444d",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260915-X-01",
+      "date": "2026-09-15",
+      "platform": "X",
+      "scheduledAt": "2026-09-15T19:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Coming Soon",
+      "headline": "SAHARA IS COMING.",
+      "body": "Prepare to adapt.",
+      "copy": "Sahara is coming.\n\n21 days to make your response to unfamiliar work visible.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-15/x/1122-LAUNCH-20260915-X-01.png",
+        "sha256": "11c7ea2e721df878c8499fd91517ffb035704e81908968e132157f95b80afdc2",
+        "mediaAssetId": "17958bcd-449e-5abd-be31-7b41cd2fa064",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260916-IG-01",
+      "date": "2026-09-16",
+      "platform": "INSTAGRAM",
+      "scheduledAt": "2026-09-16T19:30:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Enter Sahara",
+      "headline": "ENTER SAHARA.",
+      "body": "Start through the official 1122 Apply platform.",
+      "copy": "ENTER SAHARA.\n\nStart through the official 1122 Apply platform. Research. Test. Fail. Adapt. Keep moving.\n\n1122\nBe or Be.\n\nhttps://apply.1122.academy",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-16/instagram/1122-LAUNCH-20260916-IG-01.png",
+        "sha256": "3aa6281fc57568405b7a5f3ac2d6d7031621c94cb83eeb333a926420623d9266",
+        "mediaAssetId": "36dfa645-d21b-542e-8596-aaad96ee05a6",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260916-X-01",
+      "date": "2026-09-16",
+      "platform": "X",
+      "scheduledAt": "2026-09-16T10:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Enter Sahara",
+      "headline": "ENTER SAHARA.",
+      "body": "Start Apply.",
+      "copy": "ENTER SAHARA.\n\nThe official 1122 Apply platform is live. Start here: https://apply.1122.academy\n\n1122. Be or Be.",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-16/x/1122-LAUNCH-20260916-X-01.png",
+        "sha256": "e826cbe5cb1737d011f05fcff3058c93929d3425f932a33217f5933bf0f4074c",
+        "mediaAssetId": "573b9e55-9db6-58c8-8586-14a4a6256f03",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    },
+    {
+      "id": "1122-LAUNCH-20260916-X-02",
+      "date": "2026-09-16",
+      "platform": "X",
+      "scheduledAt": "2026-09-16T19:00:00+04:00",
+      "phase": "CONVERSION",
+      "theme": "Enter Sahara",
+      "headline": "THE SELECTION STARTS WITH ACTION.",
+      "body": "Research. Test. Adapt.",
+      "copy": "1122 Apply is a challenge-based entry point. The public flow asks you to begin, validate your check-in, unlock Sahara, and pass selection.\n\nStart: https://apply.1122.academy",
+      "underlay": "sahara",
+      "media": {
+        "path": "generated/campaigns/1122-launch-2026/2026-09-16/x/1122-LAUNCH-20260916-X-02.png",
+        "sha256": "34c8b50fd87495763b89b56baf9d1e5b51e1e068e37a882434cef5c466645a9c",
+        "mediaAssetId": "3cc07224-081d-52c9-8419-3c0d8e00cf71",
+        "qa": "PASSED_VISUAL_INSPECTION"
+      }
+    }
+  ],
+  "mediaAttachmentSummary": {
+    "status": "ATTACHED_TO_CONTENT_VARIANTS",
+    "attachedPosts": 52,
+    "visualQa": "PASSED_VISUAL_INSPECTION",
+    "approvalStateChanged": false,
+    "postizSubmissionChanged": false
+  }
+}

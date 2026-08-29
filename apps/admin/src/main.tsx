@@ -3230,7 +3230,18 @@ function ReviewQueue({
               <Icon name="send" /> Force approve &amp; submit
             </button>
           </div>
-          <ImageRegenerationControls contentId={String(item.id)} mutate={mutate} reload={reload} />
+          <VisualDirectionControls
+            contentId={String(item.id)}
+            variants={Array.isArray(item.variants) ? item.variants.filter(isRecord) : []}
+            mutate={mutate}
+            reload={reload}
+          />
+          <ImageRegenerationControls
+            contentId={String(item.id)}
+            variants={Array.isArray(item.variants) ? item.variants.filter(isRecord) : []}
+            mutate={mutate}
+            reload={reload}
+          />
         </article>
       ))}
       {selectedPost && (
@@ -3244,16 +3255,104 @@ function ReviewQueue({
   );
 }
 
+const visualDirectionFields = [
+  ['builderMedium', 'Builder medium'], ['visualConcept', 'Visual concept'], ['scene', 'Scene'],
+  ['visualStory', 'Visual story'], ['environment', 'Environment'], ['subjects', 'Subjects'],
+  ['visualMetaphor', 'Visual metaphor'], ['emotion', 'Desired emotion'],
+  ['instagramComposition', 'Instagram composition'], ['xComposition', 'X composition'],
+  ['linkedinComposition', 'LinkedIn composition'], ['sourceAsset', 'Source asset'],
+  ['generatedMediaStatus', 'Generated-media status'], ['cameraAngle', 'Camera angle'],
+  ['dominantConcept', 'Dominant concept'], ['userGuidance', 'Reviewer guidance'],
+] as const;
+
+function VisualDirectionControls({
+  contentId, variants, mutate, reload,
+}: {
+  contentId: string;
+  variants: JsonRecord[];
+  mutate: (path: string, init?: RequestInit) => Promise<unknown>;
+  reload: () => Promise<void>;
+}) {
+  const [variantId, setVariantId] = useState(String(variants[0]?.id ?? ''));
+  const selected = variants.find((variant) => String(variant.id) === variantId) ?? variants[0];
+  const initial = isRecord(selected?.visualDirection) ? selected.visualDirection : {};
+  const [direction, setDirection] = useState<JsonRecord>({ ...initial });
+  const [decision, setDecision] = useState(String(selected?.visualDecision ?? 'REPLACE'));
+  const [rationale, setRationale] = useState(String(selected?.visualDecisionRationale ?? ''));
+  const [status, setStatus] = useState('');
+
+  useEffect(() => {
+    const next = variants.find((variant) => String(variant.id) === variantId) ?? variants[0];
+    setDirection(isRecord(next?.visualDirection) ? { ...next.visualDirection } : {});
+    setDecision(String(next?.visualDecision ?? 'REPLACE'));
+    setRationale(String(next?.visualDecisionRationale ?? ''));
+  }, [variantId, variants]);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setStatus('Saving Visual Direction…');
+    try {
+      await mutate(`/api/content/${encodeURIComponent(contentId)}/variants/${encodeURIComponent(variantId)}/visual-direction`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          visualDirection: {
+            ...direction,
+            objects: String(direction.objects ?? '').split(',').map((item) => item.trim()).filter(Boolean),
+            prohibitedElements: String(direction.prohibitedElements ?? '').split(',').map((item) => item.trim()).filter(Boolean),
+            realMediaAvailable: direction.realMediaAvailable === true,
+            hasPeople: direction.hasPeople === true,
+            indoor: direction.indoor !== false,
+          },
+          decision,
+          rationale,
+        }),
+      });
+      setStatus('Visual Direction saved. Caption and schedule were not changed.');
+      await reload();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not save Visual Direction');
+    }
+  };
+
+  if (!variants.length) return null;
+  return (
+    <details className="visual-direction" open>
+      <summary><span><b>Visual Direction</b><small>Editable post-specific image specification</small></span></summary>
+      <form onSubmit={(event) => void save(event)}>
+        <label><span>Platform post</span><select value={variantId} onChange={(event) => setVariantId(event.target.value)}>{variants.map((variant) => <option key={String(variant.id)} value={String(variant.id)}>{String(variant.platform)} · {String(variant.title ?? 'Untitled')}</option>)}</select></label>
+        <div className="visual-direction-grid">
+          {visualDirectionFields.map(([key, label]) => (
+            <label key={key}><span>{label}</span><textarea value={String(direction[key] ?? '')} onChange={(event) => setDirection((current) => ({ ...current, [key]: event.target.value }))} /></label>
+          ))}
+          {(['objects', 'prohibitedElements'] as const).map((key) => (
+            <label key={key}><span>{key === 'objects' ? 'Required objects' : 'Prohibited elements'}</span><textarea value={Array.isArray(direction[key]) ? direction[key].join(', ') : String(direction[key] ?? '')} onChange={(event) => setDirection((current) => ({ ...current, [key]: event.target.value }))} /><small>Comma-separated</small></label>
+          ))}
+        </div>
+        <div className="visual-direction-flags">
+          {([['realMediaAvailable', 'Real 1122 media available'], ['hasPeople', 'People in scene'], ['indoor', 'Indoor scene']] as const).map(([key, label]) => <label key={key}><input type="checkbox" checked={direction[key] === true} onChange={(event) => setDirection((current) => ({ ...current, [key]: event.target.checked }))} /> {label}</label>)}
+        </div>
+        <label><span>Decision</span><select value={decision} onChange={(event) => setDecision(event.target.value)}><option>KEEP</option><option>REFINE</option><option>REPLACE</option></select></label>
+        <label><span>Decision rationale</span><textarea required value={rationale} onChange={(event) => setRationale(event.target.value)} /></label>
+        <button className="primary" type="submit"><Icon name="check" /> Save Visual Direction</button>
+        {status && <p role="status">{status}</p>}
+      </form>
+    </details>
+  );
+}
+
 function ImageRegenerationControls({
   contentId,
+  variants,
   mutate,
   reload,
 }: {
   contentId: string;
+  variants: JsonRecord[];
   mutate: (path: string, init?: RequestInit) => Promise<unknown>;
   reload: () => Promise<void>;
 }) {
   const [comment, setComment] = useState('');
+  const [variantId, setVariantId] = useState(String(variants[0]?.id ?? ''));
   const [scope, setScope] = useState<'POST_ONLY' | 'GLOBAL_RULE'>('POST_ONLY');
   const [status, setStatus] = useState('');
   const [statusTone, setStatusTone] = useState<'working' | 'success' | 'error'>('working');
@@ -3267,7 +3366,7 @@ function ImageRegenerationControls({
     try {
       await mutate(`/api/content/${encodeURIComponent(contentId)}/regenerate-image`, {
         method: 'POST',
-        body: JSON.stringify({ comment, scope }),
+        body: JSON.stringify({ comment, scope, variantId }),
       });
       setComment('');
       setStatusTone('success');
@@ -3301,6 +3400,17 @@ function ImageRegenerationControls({
             typography, and logo treatment intact.
           </p>
         </div>
+        <label className="image-direction-field">
+          <span><b>Platform image</b></span>
+          <select value={variantId} onChange={(event) => setVariantId(event.target.value)} required>
+            {variants.map((variant) => (
+              <option key={String(variant.id)} value={String(variant.id)}>
+                {String(variant.platform)} · {String(variant.title ?? 'Untitled')}
+              </option>
+            ))}
+          </select>
+          <small>Only this platform image will be cleared and regenerated.</small>
+        </label>
         <label className="image-direction-field">
           <span>
             <b>What should change?</b>

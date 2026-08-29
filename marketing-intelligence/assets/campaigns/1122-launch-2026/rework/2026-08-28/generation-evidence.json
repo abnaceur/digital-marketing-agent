@@ -1,0 +1,45 @@
+{
+  "date": "2026-08-28",
+  "theme": "Wait for Instructions",
+  "generator": "built-in image generation tool",
+  "generatedAt": "2026-08-28T12:20:00Z",
+  "authenticMediaChecked": true,
+  "authenticMediaAvailable": false,
+  "classification": "generated campaign artwork; not an actual 1122 learner or facility",
+  "promptSummary": "A learner independently explores a sparse software brief at a modest home workstation, using a terminal, documentation and notes; documentary realism; no industrial workshop, synthetic branding, sci-fi AI imagery or stock-photo posing.",
+  "variants": [
+    {
+      "platform": "INSTAGRAM",
+      "path": "instagram/wait-for-instructions-v2.png",
+      "sha256": "834340afa5b48a41a607240506bb424aa7d9d33f16dc19f70be0f9e55a206bb7",
+      "brandedExport": "generated/campaigns/1122-launch-2026/2026-08-28/instagram/1122-LAUNCH-20260828-IG-01.png",
+      "brandedExportSha256": "89c4895485578ee41d21f232dbfc908cbda42283d89e45b80b8a6d9df8a5f8a1",
+      "mediaAssetId": "6edee410-5461-50e1-b90b-8d4d30984b83",
+      "composition": "independent 4:5 portrait over-shoulder scene",
+      "qa": "UNDERLAY_VISUAL_QA_PASSED",
+      "qualityNotes": "Plausible laptop, hands, posture and workspace; sparse brief is legible; no generated logo or watermark."
+    },
+    {
+      "platform": "X",
+      "path": "x/wait-for-instructions-v2.png",
+      "sha256": "502a1698d31b7f360f634f4447bc564831159df814470939eb2c20664c94264f",
+      "brandedExport": "generated/campaigns/1122-launch-2026/2026-08-28/x/1122-LAUNCH-20260828-X-01.png",
+      "brandedExportSha256": "5fb19744560492ada5e6368177709d0e01f182d2c99a4e8ecf6eba6e7f2fba8c",
+      "mediaAssetId": "7eea2402-401c-5c09-ad27-1ca12bb0e8a8",
+      "composition": "independent 16:9 landscape evidence-led scene",
+      "qa": "UNDERLAY_VISUAL_QA_PASSED",
+      "qualityNotes": "Plausible laptop, hands and desk objects; ample title-safe region; not cropped from portrait."
+    },
+    {
+      "platform": "LINKEDIN",
+      "path": "linkedin/wait-for-instructions-v2.png",
+      "sha256": "ffc97e4f4411190436d127c8d3f57006f5cf2304fac66199eb90d6907c9cf304",
+      "composition": "independent 1.91:1 professional landscape side view",
+      "qa": "UNDERLAY_VISUAL_QA_PASSED",
+      "qualityNotes": "Plausible laptop, hands and research materials; quiet right-side title-safe region; not cropped from another platform."
+    }
+  ],
+  "brandingStatus": "DETERMINISTIC_OFFICIAL_LOGO_AND_TYPE_EXPORT_QA_PASSED",
+  "attachmentStatus": "ATTACHED_TO_INSTAGRAM_AND_X_CONTENT_VARIANTS",
+  "approvalStatus": "READY_FOR_EDITORIAL_REVIEW"
+}

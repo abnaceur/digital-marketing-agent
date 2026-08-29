@@ -6,6 +6,7 @@ import { stat } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import type { Readable } from 'node:stream';
 import { Client, Connection } from '@temporalio/client';
+import type { Prisma } from '@prisma/client';
 import {
   ApprovalPolicyError,
   ApprovalService,
@@ -75,6 +76,34 @@ function errorFromMetadata(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return undefined;
   const error = (metadata as Record<string, unknown>).error;
   return typeof error === 'string' ? error : undefined;
+}
+
+const visualDirectionStringFields = [
+  'builderMedium', 'visualConcept', 'scene', 'visualStory', 'environment', 'subjects',
+  'visualMetaphor', 'emotion', 'instagramComposition', 'xComposition',
+  'linkedinComposition', 'sourceAsset', 'generatedMediaStatus', 'cameraAngle',
+  'dominantConcept', 'userGuidance',
+] as const;
+
+function validatedVisualDirection(value: unknown): Prisma.InputJsonObject | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const source = value as Record<string, unknown>;
+  const result: Record<string, Prisma.InputJsonValue> = {};
+  for (const field of visualDirectionStringFields) {
+    const item = source[field];
+    if (typeof item !== 'string' || !item.trim() || item.length > 2_000) return null;
+    result[field] = item.trim();
+  }
+  for (const field of ['objects', 'prohibitedElements'] as const) {
+    const items = source[field];
+    if (!Array.isArray(items) || items.length > 30 || items.some((item) => typeof item !== 'string' || !item.trim() || item.length > 200)) return null;
+    result[field] = items.map((item) => (item as string).trim());
+  }
+  for (const field of ['realMediaAvailable', 'hasPeople', 'indoor'] as const) {
+    if (typeof source[field] !== 'boolean') return null;
+    result[field] = source[field];
+  }
+  return result;
 }
 
 function approvalError(
@@ -1303,7 +1332,7 @@ export function buildApp() {
   }>('/api/content/:id/schedule', async (request, reply) => {
     const content = await prisma.content.findUnique({
       where: { id: request.params.id },
-      include: { variants: true },
+      include: { variants: { include: { publications: { select: { id: true } } } } },
     });
     if (!content) return reply.code(404).send({ error: 'Content was not found' });
     if (!['REVIEW', 'APPROVED', 'POSTIZ_PENDING'].includes(content.status)) {
@@ -1529,7 +1558,7 @@ export function buildApp() {
   app.post<{ Params: { id: string } }>('/api/content/:id/retry-media', async (request, reply) => {
     const content = await prisma.content.findUnique({
       where: { id: request.params.id },
-      include: { variants: true },
+      include: { variants: { include: { publications: { select: { id: true } } } } },
     });
     if (!content) return reply.code(404).send({ error: 'Content was not found' });
     const hasMissingMedia = content.variants.some(
@@ -1566,9 +1595,56 @@ export function buildApp() {
     return reply.code(202).send({ queued: true, contentId: content.id, workflowId });
   });
 
+  app.put<{
+    Params: { id: string; variantId: string };
+    Body: {
+      visualDirection?: unknown;
+      decision?: 'KEEP' | 'REFINE' | 'REPLACE';
+      rationale?: string;
+    };
+  }>('/api/content/:id/variants/:variantId/visual-direction', async (request, reply) => {
+    const direction = validatedVisualDirection(request.body?.visualDirection);
+    const decision = request.body?.decision;
+    const rationale = request.body?.rationale?.trim();
+    if (!direction) return reply.code(400).send({ error: 'Visual Direction is incomplete or invalid' });
+    if (!['KEEP', 'REFINE', 'REPLACE'].includes(decision ?? '')) {
+      return reply.code(400).send({ error: 'Decision must be KEEP, REFINE, or REPLACE' });
+    }
+    const validatedDecision = decision as 'KEEP' | 'REFINE' | 'REPLACE';
+    if (!rationale || rationale.length > 2_000) {
+      return reply.code(400).send({ error: 'Decision rationale must contain 1 to 2,000 characters' });
+    }
+    const variant = await prisma.contentVariant.findFirst({
+      where: { id: request.params.variantId, contentId: request.params.id },
+    });
+    if (!variant) return reply.code(404).send({ error: 'Content variant was not found' });
+    const updated = await prisma.contentVariant.update({
+      where: { id: variant.id },
+      data: {
+        visualDirection: direction,
+        visualDecision: validatedDecision,
+        visualDecisionRationale: rationale,
+        realMediaAvailable: direction.realMediaAvailable === true,
+        generatedMediaStatus: String(direction.generatedMediaStatus),
+      },
+    });
+    await prisma.auditLog.create({
+      data: {
+        actor: actor(request.headers),
+        action: 'VISUAL_DIRECTION_UPDATED',
+        entityType: 'ContentVariant',
+        entityId: variant.id,
+        before: { visualDirection: variant.visualDirection, decision: variant.visualDecision },
+        after: { visualDirection: direction, decision: validatedDecision },
+        metadata: { contentId: request.params.id, rationale },
+      },
+    });
+    return updated;
+  });
+
   app.post<{
     Params: { id: string };
-    Body: { comment?: string; scope?: 'POST_ONLY' | 'GLOBAL_RULE' };
+    Body: { comment?: string; scope?: 'POST_ONLY' | 'GLOBAL_RULE'; variantId?: string };
   }>('/api/content/:id/regenerate-image', async (request, reply) => {
     const comment = request.body?.comment?.trim();
     const scope = request.body?.scope;
@@ -1580,14 +1656,19 @@ export function buildApp() {
     }
     const content = await prisma.content.findUnique({
       where: { id: request.params.id },
-      include: { variants: true },
+      include: { variants: { include: { publications: { select: { id: true } } } } },
     });
     if (!content) return reply.code(404).send({ error: 'Content was not found' });
-    if (content.status !== 'REVIEW') {
-      return reply.code(409).send({ error: 'Only content under review can regenerate its image' });
+    if (!['REVIEW', 'APPROVED'].includes(content.status)) {
+      return reply.code(409).send({ error: 'Only reviewed content can regenerate its image' });
     }
-    const imageVariants = content.variants.filter((variant) =>
-      ['IMAGE', 'CAROUSEL'].includes(variant.format),
+    if (content.variants.some((variant) => variant.publications.length > 0)) {
+      return reply.code(409).send({ error: 'Submitted content cannot regenerate its image in place' });
+    }
+    const imageVariants = content.variants.filter(
+      (variant) =>
+        ['IMAGE', 'CAROUSEL'].includes(variant.format) &&
+        (!request.body?.variantId || variant.id === request.body.variantId),
     );
     if (!imageVariants.length) {
       return reply.code(409).send({ error: 'This content has no image-based variants' });
@@ -1609,9 +1690,15 @@ export function buildApp() {
         });
       }
       for (const variant of imageVariants) {
+        const currentDirection = validatedVisualDirection(variant.visualDirection);
+        if (!currentDirection) throw new Error(`Variant ${variant.id} has no complete Visual Direction`);
         await tx.contentVariant.update({
           where: { id: variant.id },
-          data: { mediaAssetIds: { set: [] } },
+          data: {
+            mediaAssetIds: { set: [] },
+            visualDirection: { ...currentDirection, userGuidance: comment },
+            generatedMediaStatus: 'REGENERATION_QUEUED',
+          },
         });
       }
       await tx.content.update({
@@ -1629,7 +1716,7 @@ export function buildApp() {
             mediaAssetIds: imageVariants.flatMap((variant) => variant.mediaAssetIds),
           },
           after: { status: 'MEDIA_GENERATING', scope },
-          metadata: { comment, scope },
+          metadata: { comment, scope, variantIds: imageVariants.map((variant) => variant.id) },
         },
       });
     });

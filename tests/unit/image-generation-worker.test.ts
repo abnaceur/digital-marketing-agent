@@ -81,7 +81,7 @@ function dependencies(overrides: Partial<ImageGenerationDependencies> = {}) {
 }
 
 describe('image generation worker', () => {
-  it('generates one underlying visual and deterministically composes platform outputs', async () => {
+  it('generates a variant-specific underlying visual and deterministically composes its output', async () => {
     const deps = dependencies();
     await expect(processPendingImageGeneration(3, deps)).resolves.toEqual({
       considered: 1,
@@ -104,7 +104,8 @@ describe('image generation worker', () => {
         underlyings: [
           expect.objectContaining({
             orientation: 'portrait',
-            path: '/generated/images/content-1/underlying-portrait.png',
+            variantId: 'variant-1',
+            path: '/generated/images/content-1/underlying-variant-1.png',
           }),
         ],
         outputs: [expect.objectContaining({ path: '/generated/images/content-1/instagram.png' })],

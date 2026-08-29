@@ -5,6 +5,7 @@ export * from './ffprobe.js';
 export * from './hash.js';
 export * from './image.js';
 export * from './image-composition.js';
+export * from './visual-diversity.js';
 export * from './render.js';
 export * from './scanner.js';
 export * from './sidecar.js';

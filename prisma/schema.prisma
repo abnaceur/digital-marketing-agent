@@ -224,6 +224,14 @@ model ContentVariant {
   mediaAssetIds String[]
   scheduledAt   DateTime?
   publishedAt   DateTime?
+  visualDirection Json?
+  visualDecision String?
+  visualDecisionRationale String?
+  visualQualityScore Int?
+  visualBrandScore Int?
+  visualDiversityScore Int?
+  realMediaAvailable Boolean @default(false)
+  generatedMediaStatus String?
   publications  PostizPublication[]
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt

@@ -17,6 +17,7 @@ export interface ImageGenerationVariant {
   templateId: string;
   headline: string;
   body?: string;
+  visualDirection?: Record<string, unknown>;
 }
 
 export interface ImageGenerationContent {
@@ -33,6 +34,7 @@ export interface ImageGenerationRepository {
   markComplete(input: {
     content: ImageGenerationContent;
     underlyings: Array<{
+      variantId: string;
       orientation: 'square' | 'portrait' | 'landscape';
       path: string;
       sha256: string;
@@ -85,17 +87,16 @@ export async function processPendingImageGeneration(
     try {
       await dependencies.repository.markGenerating(content.id);
       const directory = resolve(dependencies.generatedRoot, 'images', content.id);
-      const generatedByOrientation = new Map<
-        'square' | 'portrait' | 'landscape',
+      const generatedByVariant = new Map<
+        string,
         Awaited<ReturnType<UnderlyingImageGenerator['generate']>>
       >();
       for (const variant of content.variants) {
         const orientation = orientationFor(variant.templateId);
-        if (generatedByOrientation.has(orientation)) continue;
-        generatedByOrientation.set(
-          orientation,
+        generatedByVariant.set(
+          variant.id,
           await dependencies.generator.generate({
-            visualBrief: content.visualBrief,
+            visualBrief: visualDirectionPrompt(variant.visualDirection) || content.visualBrief,
             coreIdea: content.coreIdea,
             orientation,
             ...(content.generationInstructions?.length
@@ -105,10 +106,14 @@ export async function processPendingImageGeneration(
         );
       }
       const underlyings = [];
-      for (const [orientation, generated] of generatedByOrientation) {
-        const path = resolve(directory, `underlying-${orientation}.png`);
+      for (const variant of content.variants) {
+        const orientation = orientationFor(variant.templateId);
+        const generated = generatedByVariant.get(variant.id);
+        if (!generated) throw new Error(`Underlying image missing for variant ${variant.id}`);
+        const path = resolve(directory, `underlying-${variant.id}.png`);
         await dependencies.writeFile(path, generated.data);
         underlyings.push({
+          variantId: variant.id,
           orientation,
           path,
           sha256: await dependencies.checksum(path),
@@ -120,7 +125,7 @@ export async function processPendingImageGeneration(
       for (const variant of content.variants) {
         const template = dependencies.brand.templates.get(variant.templateId);
         if (!template) throw new Error(`Brand template not found: ${variant.templateId}`);
-        const generated = generatedByOrientation.get(orientationFor(variant.templateId));
+        const generated = generatedByVariant.get(variant.id);
         if (!generated)
           throw new Error(`Underlying image was not generated: ${variant.templateId}`);
         const buffer = await dependencies.compose({
@@ -178,17 +183,6 @@ export class PrismaImageGenerationRepository implements ImageGenerationRepositor
       }),
     ]);
     const globalRules = stringList(globalSetting?.value);
-    const feedback = contents.length
-      ? await prisma.auditLog.findMany({
-          where: {
-            entityType: 'Content',
-            entityId: { in: contents.map((content) => content.id) },
-            action: 'CONTENT_IMAGE_REGENERATION_REQUESTED',
-          },
-          orderBy: { createdAt: 'asc' },
-          select: { entityId: true, metadata: true },
-        })
-      : [];
     return contents.flatMap((content) => {
       const snapshot = jsonObject(content.revisions[0]?.snapshot);
       const generated = jsonObject(snapshot.generated);
@@ -204,23 +198,19 @@ export class PrismaImageGenerationRepository implements ImageGenerationRepositor
             templateId: templateForPlatform(variant.platform),
             headline: variant.title ?? content.title ?? content.coreIdea,
             ...(variant.caption ? { body: variant.caption.slice(0, 280) } : {}),
+            ...(Object.keys(jsonObject(variant.visualDirection)).length
+              ? { visualDirection: jsonObject(variant.visualDirection) }
+              : {}),
           },
         ];
       });
       if (!variants.length) return [];
-      const postInstructions = feedback.flatMap((entry) => {
-        if (entry.entityId !== content.id) return [];
-        const metadata = jsonObject(entry.metadata);
-        return metadata.scope === 'POST_ONLY' && typeof metadata.comment === 'string'
-          ? [metadata.comment]
-          : [];
-      });
       return [
         {
           id: content.id,
           coreIdea: content.coreIdea,
           visualBrief,
-          generationInstructions: [...globalRules, ...postInstructions],
+          generationInstructions: globalRules,
           variants,
         },
       ];
@@ -234,6 +224,7 @@ export class PrismaImageGenerationRepository implements ImageGenerationRepositor
   async markComplete(input: {
     content: ImageGenerationContent;
     underlyings: Array<{
+      variantId: string;
       orientation: 'square' | 'portrait' | 'landscape';
       path: string;
       sha256: string;
@@ -258,6 +249,7 @@ export class PrismaImageGenerationRepository implements ImageGenerationRepositor
             sha256: underlying.sha256,
             metadata: {
               contentId: input.content.id,
+              variantId: underlying.variantId,
               model: underlying.model,
               orientation: underlying.orientation,
               ...(underlying.logReference ? { logReference: underlying.logReference } : {}),
@@ -375,4 +367,33 @@ async function defaultDependencies(): Promise<ImageGenerationDependencies> {
 function jsonObject(value: unknown): Record<string, unknown> {
   if (!value || Array.isArray(value) || typeof value !== 'object') return {};
   return value as Record<string, unknown>;
+}
+
+function visualDirectionPrompt(value: Record<string, unknown> | undefined): string {
+  if (!value) return '';
+  const labels: Record<string, string> = {
+    builderMedium: 'Builder medium',
+    visualConcept: 'Visual concept',
+    scene: 'Scene',
+    visualStory: 'Visual story',
+    environment: 'Environment',
+    subjects: 'Subjects',
+    objects: 'Required objects',
+    emotion: 'Desired emotion',
+    visualMetaphor: 'Visual metaphor',
+    prohibitedElements: 'Prohibited elements',
+    composition: 'Platform composition',
+    userGuidance: 'Reviewer guidance',
+  };
+  return Object.entries(labels)
+    .flatMap(([key, label]) => {
+      const item = value[key];
+      if (typeof item === 'string' && item.trim()) return [`${label}: ${item.trim()}`];
+      if (Array.isArray(item)) {
+        const values = item.filter((entry): entry is string => typeof entry === 'string');
+        return values.length ? [`${label}: ${values.join(', ')}`] : [];
+      }
+      return [];
+    })
+    .join('\n');
 }

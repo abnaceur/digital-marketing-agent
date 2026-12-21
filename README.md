@@ -1,5 +1,21 @@
 # 1122 Digital Marketing Agent
 
+A publishing workflow that keeps research, drafts and editorial approval together.
+
+<p align="center">
+  <img src="docs/portfolio/marketing.webp" width="552" alt="An orange megaphone with a floating blue heart and three sound rays.">
+</p>
+
+Trace a brief from source research to a draft, then follow the editor’s decision into scheduling. The draft keeps its supporting context so a reviewer can see why it was proposed.
+
+The planning service owns research and editorial history. A self-hosted Postiz instance handles publishing through its public API. The [upstream notes](#postiz-upstream-and-license) cover attribution and licensing.
+
+`TypeScript` · `Temporal` · `Postiz` · `PostgreSQL` · `FFmpeg`
+
+[Quick start](#quick-start) · [Editorial workflow](#implemented-workflow)
+
+## Project notes
+
 The repository contains the 1122 marketing intelligence service and its self-hosted Postiz publishing subsystem. The boundary is deliberate:
 
 ```text

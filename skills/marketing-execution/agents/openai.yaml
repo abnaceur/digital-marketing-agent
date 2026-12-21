@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Marketing Execution'
+  short_description: 'Run daily follow-up and acquisition execution'
+  default_prompt: 'Use $marketing-execution to tell me what 1122 should do today, what was missed, and what needs follow-up.'

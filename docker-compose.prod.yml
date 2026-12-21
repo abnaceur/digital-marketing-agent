@@ -49,6 +49,8 @@ services:
     ports: !override []
 
   postiz:
+    # Upgrades migrate the existing production database separately.
+    command: ["sh", "-ec", "node /app/wait-for-temporal.cjs --production && nginx && pm2 ping && pnpm run --parallel pm2 && exec pm2 logs"]
     environment:
       MAIN_URL: https://postiz.1122.academy
       FRONTEND_URL: https://postiz.1122.academy

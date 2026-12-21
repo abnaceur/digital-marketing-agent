@@ -240,6 +240,16 @@ function automatedRejectionFeedback(metadata: Prisma.JsonValue | null | undefine
 }
 
 async function loadSources(sourceReference?: string) {
+  if (sourceReference?.startsWith('workshop:')) {
+    const sourceContentId = sourceReference.slice('workshop:'.length);
+    const claims = await prisma.contentClaim.findMany({
+      where: { contentId: sourceContentId },
+      select: { sources: { select: { id: true, title: true, url: true, summary: true } } },
+    });
+    return [
+      ...new Map(claims.flatMap((claim) => claim.sources).map((item) => [item.id, item])).values(),
+    ];
+  }
   if (!sourceReference?.startsWith('trend:')) return [];
   const trend = await prisma.trend.findUnique({
     where: { id: sourceReference.slice('trend:'.length) },

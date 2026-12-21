@@ -1,0 +1,63 @@
+name: 1122-umami
+
+services:
+  umami:
+    image: ghcr.io/umami-software/umami:3.3.1
+    init: true
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:?Set UMAMI_DB_PASSWORD}@umami-db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?Set UMAMI_APP_SECRET}
+      TWO_FACTOR_ENCRYPTION_KEY: ${UMAMI_TWO_FACTOR_KEY:?Set UMAMI_TWO_FACTOR_KEY}
+      DISABLE_TELEMETRY: '1'
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://localhost:3000/api/heartbeat').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks: [umami-private, marketing-public]
+    labels:
+      traefik.enable: ${UMAMI_PUBLIC_ENABLED:-true}
+      traefik.docker.network: 1122-marketing-public
+      traefik.http.routers.umami.rule: Host(`umami.1122.academy`)
+      traefik.http.routers.umami.entrypoints: websecure
+      traefik.http.routers.umami.tls: 'true'
+      traefik.http.routers.umami.tls.certresolver: letsencrypt
+      traefik.http.services.umami.loadbalancer.server.port: '3000'
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+
+  umami-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:?Set UMAMI_DB_PASSWORD}
+      TZ: UTC
+    volumes:
+      - umami-db-data:/var/lib/postgresql/data
+    networks: [umami-private]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U umami -d umami']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+
+networks:
+  umami-private:
+    internal: true
+  marketing-public:
+    external: true
+    name: 1122-marketing-public
+
+volumes:
+  umami-db-data:

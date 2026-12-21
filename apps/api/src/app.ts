@@ -1002,6 +1002,195 @@ export function buildApp() {
     });
   });
 
+  app.get<{
+    Querystring: { sourcePage?: string; generatedPage?: string; pageSize?: string; q?: string };
+  }>('/api/workshop', async (request) => {
+    const pageSize = Math.min(25, Math.max(5, Number(request.query.pageSize ?? 10) || 10));
+    const sourcePage = Math.max(1, Number(request.query.sourcePage ?? 1) || 1);
+    const generatedPage = Math.max(1, Number(request.query.generatedPage ?? 1) || 1);
+    const query = request.query.q?.trim().slice(0, 200);
+    const sourceWhere: Prisma.ContentWhereInput = {
+      AND: [
+        {
+          OR: [
+            { sourceReference: null },
+            { sourceReference: { not: { startsWith: 'workshop:' } } },
+          ],
+        },
+      ],
+      variants: { some: {} },
+      ...(query
+        ? {
+            OR: [
+              { title: { contains: query, mode: 'insensitive' } },
+              { coreIdea: { contains: query, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+    const generatedWhere: Prisma.ContentWhereInput = {
+      sourceReference: { startsWith: 'workshop:' },
+    };
+    const [sourceTotal, sources, generatedTotal, generated] = await Promise.all([
+      prisma.content.count({ where: sourceWhere }),
+      prisma.content.findMany({
+        where: sourceWhere,
+        select: {
+          id: true,
+          title: true,
+          coreIdea: true,
+          pillar: true,
+          status: true,
+          updatedAt: true,
+          variants: {
+            select: {
+              id: true,
+              platform: true,
+              caption: true,
+              publications: {
+                where: { status: { not: 'FAILED' } },
+                select: { platform: true },
+              },
+            },
+          },
+        },
+        orderBy: { updatedAt: 'desc' },
+        skip: (sourcePage - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.content.count({ where: generatedWhere }),
+      prisma.content.findMany({
+        where: generatedWhere,
+        include: { variants: true },
+        orderBy: { createdAt: 'desc' },
+        skip: (generatedPage - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+    return {
+      platforms,
+      sources: {
+        items: sources.map((source) => ({
+          ...source,
+          submittedPlatforms: [
+            ...new Set(
+              source.variants.flatMap((variant) =>
+                variant.publications.map((publication) => publication.platform),
+              ),
+            ),
+          ],
+        })),
+        page: sourcePage,
+        pageSize,
+        total: sourceTotal,
+        pageCount: Math.max(1, Math.ceil(sourceTotal / pageSize)),
+      },
+      generated: {
+        items: generated,
+        page: generatedPage,
+        pageSize,
+        total: generatedTotal,
+        pageCount: Math.max(1, Math.ceil(generatedTotal / pageSize)),
+      },
+    };
+  });
+
+  app.post<{ Body: { sourceContentId?: string; platform?: Platform } }>(
+    '/api/workshop/generate',
+    async (request, reply) => {
+      const sourceContentId = request.body?.sourceContentId ?? '';
+      const platform = request.body?.platform;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(sourceContentId)) {
+        return reply.code(400).send({ error: 'Select a valid source post' });
+      }
+      if (!platform || !platforms.includes(platform)) {
+        return reply.code(400).send({ error: 'Select a valid target channel' });
+      }
+      const source = await prisma.content.findFirst({
+        where: {
+          id: sourceContentId,
+          OR: [
+            { sourceReference: null },
+            { sourceReference: { not: { startsWith: 'workshop:' } } },
+          ],
+          variants: { some: {} },
+        },
+        include: {
+          variants: {
+            include: { publications: { where: { status: { not: 'FAILED' } } } },
+          },
+        },
+      });
+      if (!source) return reply.code(404).send({ error: 'The source post was not found' });
+      const submittedPlatforms = new Set(
+        source.variants.flatMap((variant) =>
+          variant.publications.map((publication) => publication.platform),
+        ),
+      );
+      if (submittedPlatforms.has(platform)) {
+        return reply.code(409).send({
+          error: `This post has already been submitted to ${platform.toLowerCase()}`,
+        });
+      }
+
+      const sourceCopy = source.variants
+        .map((variant) => variant.caption)
+        .filter((caption): caption is string => Boolean(caption))
+        .join('\n\n');
+      const contentId = randomUUID();
+      const created = await prisma.$transaction(async (tx) => {
+        const content = await tx.content.create({
+          data: {
+            id: contentId,
+            contentType: 'IMAGE',
+            coverMode: 'GENERATED',
+            pillar: source.pillar,
+            objective: `Adapt source content ${source.id} into a native ${platform} post for manual use. Preserve its meaning and supported claims; do not present it as a cross-post.`,
+            sourceType: 'ORIGINAL',
+            targetPlatforms: [platform],
+            sourceReference: `workshop:${source.id}`,
+            coreIdea: [source.coreIdea, sourceCopy].filter(Boolean).join('\n\n').slice(0, 8_000),
+            status: 'IDEA',
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            actor: actor(request.headers),
+            action: 'WORKSHOP_ADAPTATION_REQUESTED',
+            entityType: 'Content',
+            entityId: content.id,
+            after: { status: content.status },
+            metadata: { sourceContentId: source.id, platform, delivery: 'MANUAL_COPY_PASTE' },
+          },
+        });
+        return content;
+      });
+      try {
+        const workflowId = await startWorkflow(
+          'onDemandPostWorkflow',
+          [contentId],
+          `workshop-${contentId}`,
+        );
+        return reply.code(202).send({ contentId, content: created, workflowId });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        await prisma.auditLog.create({
+          data: {
+            actor: 'marketing-api',
+            action: 'WORKSHOP_WORKFLOW_START_FAILED',
+            entityType: 'Content',
+            entityId: contentId,
+            metadata: { error: message.slice(0, 1_000) },
+          },
+        });
+        return reply.code(503).send({
+          error: 'The adaptation was saved, but the generation workflow could not start',
+          contentId,
+        });
+      }
+    },
+  );
+
   app.get('/api/insights', async () => {
     const now = new Date();
     const since = new Date(now.getTime() - 90 * 86_400_000);

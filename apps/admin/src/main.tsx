@@ -24,6 +24,7 @@ const pages = [
   ['Trends', '/api/trends'],
   ['Ideas', '/api/ideas'],
   ['Live Posting', '/api/live-posting/options'],
+  ['Workshop', '/api/workshop'],
   ['Content Review', '/api/review'],
   ['Video Library', '/api/videos'],
   ['Video Inbox', '/api/video-inbox'],
@@ -41,6 +42,7 @@ const pageDescriptions: Record<PageName, string> = {
   Trends: 'Relevant developments scored for the 1122 point of view.',
   Ideas: 'Content opportunities moving through the production pipeline.',
   'Live Posting': 'Create, validate, approve, and send a post to selected channels now.',
+  Workshop: 'Adapt a proven post for a new channel, ready for manual use.',
   'Content Review': 'Review evidence, quality, and risk before anything moves forward.',
   'Video Library': 'Authentic 1122 footage and its strongest reusable moments.',
   'Video Inbox': 'New source media waiting to be checked and processed.',
@@ -58,6 +60,7 @@ const pageIcons: Record<PageName, IconName> = {
   Trends: 'spark',
   Ideas: 'brain',
   'Live Posting': 'send',
+  Workshop: 'spark',
   'Content Review': 'shield',
   'Video Library': 'camera',
   'Video Inbox': 'inbox',
@@ -259,7 +262,7 @@ function App() {
         </div>
         <nav className="primary-nav" aria-label="Marketing intelligence navigation">
           <span className="nav-label">Workspace</span>
-          {pages.slice(0, 6).map(([name]) => (
+          {pages.slice(0, 7).map(([name]) => (
             <button
               className={page === name ? 'active' : ''}
               key={name}
@@ -271,7 +274,7 @@ function App() {
             </button>
           ))}
           <span className="nav-label">Library &amp; learning</span>
-          {pages.slice(6).map(([name]) => (
+          {pages.slice(7).map(([name]) => (
             <button
               className={page === name ? 'active' : ''}
               key={name}
@@ -691,11 +694,13 @@ function PageContent({
       />
     );
   if (page === 'Live Posting') return <LivePosting data={data} mutate={mutate} />;
+  if (page === 'Workshop') return <Workshop data={data} mutate={mutate} />;
   if (page === 'Content Review') return <ReviewQueue data={data} mutate={mutate} reload={reload} />;
   if (page === 'Video Library') return <VideoLibrary data={data} mutate={mutate} reload={reload} />;
   if (page === 'Video Inbox') return <VideoInbox data={data} mutate={mutate} reload={reload} />;
   if (page === 'Campaigns') return <Campaigns data={data} mutate={mutate} reload={reload} />;
-  if (page === 'Marketing Memory') return <ContentLibrary data={data} mode="memory" />;
+  if (page === 'Marketing Memory')
+    return <ContentLibrary data={data} mode="memory" loadDetail={mutate} />;
   if (page === 'Performance Insights') return <Insights data={data} />;
   if (page === 'Agent Runs') return <AgentRuns data={data} />;
   return <Settings data={data} mutate={mutate} reload={reload} />;
@@ -1219,22 +1224,18 @@ function ContentLibrary({
           const reviews = Array.isArray(item.reviews) ? item.reviews.filter(isRecord) : [];
           return (
             <article
-              className={`content-card ${mode === 'ideas' ? 'clickable' : ''}`}
+              className="content-card clickable"
               key={String(item.id)}
-              {...(mode === 'ideas'
-                ? {
-                    role: 'button',
-                    tabIndex: 0,
-                    'aria-label': `View full details for ${String(item.title ?? 'content idea')}`,
-                    onClick: () => setSelected(item),
-                    onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        setSelected(item);
-                      }
-                    },
-                  }
-                : {})}
+              role="button"
+              tabIndex={0}
+              aria-label={`Open post details for ${String(item.title ?? 'content item')}`}
+              onClick={() => setSelected(item)}
+              onKeyDown={(event: ReactKeyboardEvent<HTMLElement>) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setSelected(item);
+                }
+              }}
             >
               <div className="card-topline">
                 <span className="eyebrow">{humanize(String(item.pillar ?? 'Content'))}</span>
@@ -2592,6 +2593,335 @@ function CollectionToolbar({
   );
 }
 
+function Workshop({
+  data,
+  mutate,
+}: {
+  data: unknown;
+  mutate: (path: string, init?: RequestInit) => Promise<unknown>;
+}) {
+  const [workshop, setWorkshop] = useState<JsonRecord>(isRecord(data) ? data : {});
+  const [sourcePage, setSourcePage] = useState(1);
+  const [generatedPage, setGeneratedPage] = useState(1);
+  const [query, setQuery] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
+  const [selectedSourceId, setSelectedSourceId] = useState('');
+  const [platform, setPlatform] = useState<ChannelPlatform>('LINKEDIN');
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState('');
+  const [copiedId, setCopiedId] = useState('');
+
+  const loadWorkshop = useCallback(async () => {
+    const params = new URLSearchParams({
+      sourcePage: String(sourcePage),
+      generatedPage: String(generatedPage),
+      pageSize: '10',
+    });
+    if (appliedQuery) params.set('q', appliedQuery);
+    const next = await mutate(`/api/workshop?${params.toString()}`);
+    if (isRecord(next)) setWorkshop(next);
+  }, [appliedQuery, generatedPage, mutate, sourcePage]);
+
+  useEffect(() => {
+    void loadWorkshop();
+  }, [loadWorkshop]);
+
+  const sourcesData = isRecord(workshop.sources) ? workshop.sources : {};
+  const generatedData = isRecord(workshop.generated) ? workshop.generated : {};
+  const sources = Array.isArray(sourcesData.items) ? sourcesData.items.filter(isRecord) : [];
+  const generated = Array.isArray(generatedData.items) ? generatedData.items.filter(isRecord) : [];
+  const selectedSource = sources.find((item) => String(item.id) === selectedSourceId);
+  const submittedPlatforms = Array.isArray(selectedSource?.submittedPlatforms)
+    ? selectedSource.submittedPlatforms.map(String)
+    : [];
+  const availablePlatforms = channelOptions.filter(
+    (channel) => !submittedPlatforms.includes(channel.id),
+  );
+
+  useEffect(() => {
+    if (availablePlatforms.some((channel) => channel.id === platform)) return;
+    if (availablePlatforms[0]) setPlatform(availablePlatforms[0].id);
+  }, [selectedSourceId, submittedPlatforms.join('|')]);
+
+  useEffect(() => {
+    if (
+      !generated.some((item) => ['IDEA', 'DRAFT', 'MEDIA_GENERATING'].includes(String(item.status)))
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => void loadWorkshop(), 5_000);
+    return () => window.clearInterval(timer);
+  }, [generated.map((item) => `${item.id}:${item.status}`).join('|'), loadWorkshop]);
+
+  const generate = async () => {
+    if (!selectedSourceId || !platform) return;
+    setSubmitting(true);
+    setMessage('Adapting the copy and preparing a channel-sized branded cover…');
+    try {
+      await mutate('/api/workshop/generate', {
+        method: 'POST',
+        body: JSON.stringify({ sourceContentId: selectedSourceId, platform }),
+      });
+      setGeneratedPage(1);
+      setMessage('Generation started. The result will update here as quality checks finish.');
+      await loadWorkshop();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not create the adaptation.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const copyPost = async (item: JsonRecord) => {
+    const variants = Array.isArray(item.variants) ? item.variants.filter(isRecord) : [];
+    const variant = variants[0];
+    if (!variant) return;
+    const copy = [
+      variant.caption,
+      variant.callToAction,
+      ...(Array.isArray(variant.hashtags) ? variant.hashtags : []),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    await navigator.clipboard.writeText(copy);
+    setCopiedId(String(item.id));
+    window.setTimeout(() => setCopiedId(''), 2_000);
+  };
+
+  return (
+    <div className="workshop-view">
+      <section className="workshop-builder panel">
+        <div className="workshop-heading">
+          <div>
+            <span className="eyebrow">Channel adaptation</span>
+            <h2>Choose one post from marketing history</h2>
+            <p>The target channel does not need to be connected to Postiz.</p>
+          </div>
+          <span className="workshop-manual-badge">
+            <Icon name="edit" /> Manual use
+          </span>
+        </div>
+        <form
+          className="workshop-search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSourcePage(1);
+            setAppliedQuery(query.trim());
+          }}
+        >
+          <label className="search-control">
+            <Icon name="search" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search post history"
+            />
+          </label>
+          <button type="submit">Search</button>
+        </form>
+        <div className="workshop-table-wrap">
+          <table className="workshop-table">
+            <thead>
+              <tr>
+                <th aria-label="Select" />
+                <th>Post</th>
+                <th>Status</th>
+                <th>Already submitted</th>
+                <th>Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sources.map((item) => {
+                const submitted = Array.isArray(item.submittedPlatforms)
+                  ? item.submittedPlatforms
+                  : [];
+                return (
+                  <tr
+                    className={selectedSourceId === String(item.id) ? 'selected' : ''}
+                    key={String(item.id)}
+                    onClick={() => setSelectedSourceId(String(item.id))}
+                  >
+                    <td>
+                      <input
+                        type="radio"
+                        name="workshop-source"
+                        checked={selectedSourceId === String(item.id)}
+                        onChange={() => setSelectedSourceId(String(item.id))}
+                        aria-label={`Select ${String(item.title ?? 'post')}`}
+                      />
+                    </td>
+                    <td>
+                      <b>{String(item.title ?? 'Untitled post')}</b>
+                      <small>{String(item.coreIdea ?? '').slice(0, 150)}</small>
+                    </td>
+                    <td>
+                      <StatusBadge value={String(item.status ?? 'DRAFT')} />
+                    </td>
+                    <td>
+                      {submitted.length ? (
+                        submitted.map((value) => humanize(String(value))).join(', ')
+                      ) : (
+                        <span className="muted">None</span>
+                      )}
+                    </td>
+                    <td>{formatDate(item.updatedAt)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {sources.length === 0 && <Empty message="No posts match this search." icon="book" />}
+        </div>
+        <Pagination
+          page={Number(sourcesData.page ?? 1)}
+          pageCount={Number(sourcesData.pageCount ?? 1)}
+          onPage={setSourcePage}
+          label="Source post pages"
+        />
+        <div className="workshop-target">
+          <label>
+            <span>Adapt for channel</span>
+            <select
+              value={platform}
+              disabled={!selectedSource || availablePlatforms.length === 0}
+              onChange={(event) => setPlatform(event.target.value as ChannelPlatform)}
+            >
+              {availablePlatforms.map((channel) => (
+                <option value={channel.id} key={channel.id}>
+                  {channel.label}
+                </option>
+              ))}
+            </select>
+            <small>
+              {selectedSource
+                ? availablePlatforms.length
+                  ? 'Channels already submitted to are excluded.'
+                  : 'This post has already been submitted to every supported channel.'
+                : 'Select one source post first.'}
+            </small>
+          </label>
+          <button
+            className="primary"
+            type="button"
+            disabled={submitting || !selectedSource || availablePlatforms.length === 0}
+            onClick={() => void generate()}
+          >
+            <Icon name="spark" />{' '}
+            {submitting
+              ? 'Starting…'
+              : `Generate ${channelOptions.find((item) => item.id === platform)?.label ?? ''} post`}
+          </button>
+        </div>
+        {message && (
+          <p className="workshop-message" role="status">
+            {message}
+          </p>
+        )}
+      </section>
+
+      <section className="workshop-results">
+        <div className="workshop-heading">
+          <div>
+            <span className="eyebrow">Created in Workshop</span>
+            <h2>Generated posts</h2>
+            <p>Copy the finished text and download or open the adapted cover for manual posting.</p>
+          </div>
+          <strong>{Number(generatedData.total ?? 0)}</strong>
+        </div>
+        <div className="workshop-result-list">
+          {generated.map((item) => {
+            const variants = Array.isArray(item.variants) ? item.variants.filter(isRecord) : [];
+            const variant = variants[0];
+            const mediaId =
+              variant && Array.isArray(variant.mediaAssetIds)
+                ? String(variant.mediaAssetIds[0] ?? '')
+                : '';
+            return (
+              <article className="workshop-result" key={String(item.id)}>
+                <div className="workshop-cover">
+                  {mediaId ? (
+                    <img
+                      src={`${API_URL}/api/media/${encodeURIComponent(mediaId)}`}
+                      alt={`Adapted ${humanize(String(variant?.platform ?? 'channel'))} cover`}
+                    />
+                  ) : (
+                    <span>
+                      <Icon name="camera" /> Cover preparing
+                    </span>
+                  )}
+                </div>
+                <div className="workshop-result-copy">
+                  <div className="card-topline">
+                    <span className="eyebrow">
+                      {humanize(String(variant?.platform ?? item.targetPlatforms ?? 'Channel'))}
+                    </span>
+                    <StatusBadge value={String(item.status ?? 'IDEA')} />
+                  </div>
+                  <h3>{String(variant?.title ?? item.title ?? 'Generating adaptation…')}</h3>
+                  <p>{String(variant?.caption ?? 'Copy is being generated and reviewed…')}</p>
+                  {variant && (
+                    <div className="workshop-copy-actions">
+                      <button type="button" onClick={() => void copyPost(item)}>
+                        <Icon name="edit" />{' '}
+                        {copiedId === String(item.id) ? 'Copied' : 'Copy post text'}
+                      </button>
+                      {mediaId && (
+                        <a
+                          href={`${API_URL}/api/media/${encodeURIComponent(mediaId)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Open cover ↗
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+          {generated.length === 0 && (
+            <Empty message="No Workshop posts have been created yet." icon="spark" />
+          )}
+        </div>
+        <Pagination
+          page={Number(generatedData.page ?? 1)}
+          pageCount={Number(generatedData.pageCount ?? 1)}
+          onPage={setGeneratedPage}
+          label="Generated post pages"
+        />
+      </section>
+    </div>
+  );
+}
+
+function Pagination({
+  page,
+  pageCount,
+  onPage,
+  label,
+}: {
+  page: number;
+  pageCount: number;
+  onPage: (page: number) => void;
+  label: string;
+}) {
+  if (pageCount <= 1) return null;
+  return (
+    <nav className="collection-pagination" aria-label={label}>
+      <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        Previous
+      </button>
+      <span>
+        Page {page} of {pageCount}
+      </span>
+      <button type="button" disabled={page >= pageCount} onClick={() => onPage(page + 1)}>
+        Next
+      </button>
+    </nav>
+  );
+}
+
 function LivePosting({
   data,
   mutate,
@@ -3256,17 +3586,29 @@ function ReviewQueue({
 }
 
 const visualDirectionFields = [
-  ['builderMedium', 'Builder medium'], ['visualConcept', 'Visual concept'], ['scene', 'Scene'],
-  ['visualStory', 'Visual story'], ['environment', 'Environment'], ['subjects', 'Subjects'],
-  ['visualMetaphor', 'Visual metaphor'], ['emotion', 'Desired emotion'],
-  ['instagramComposition', 'Instagram composition'], ['xComposition', 'X composition'],
-  ['linkedinComposition', 'LinkedIn composition'], ['sourceAsset', 'Source asset'],
-  ['generatedMediaStatus', 'Generated-media status'], ['cameraAngle', 'Camera angle'],
-  ['dominantConcept', 'Dominant concept'], ['userGuidance', 'Reviewer guidance'],
+  ['builderMedium', 'Builder medium'],
+  ['visualConcept', 'Visual concept'],
+  ['scene', 'Scene'],
+  ['visualStory', 'Visual story'],
+  ['environment', 'Environment'],
+  ['subjects', 'Subjects'],
+  ['visualMetaphor', 'Visual metaphor'],
+  ['emotion', 'Desired emotion'],
+  ['instagramComposition', 'Instagram composition'],
+  ['xComposition', 'X composition'],
+  ['linkedinComposition', 'LinkedIn composition'],
+  ['sourceAsset', 'Source asset'],
+  ['generatedMediaStatus', 'Generated-media status'],
+  ['cameraAngle', 'Camera angle'],
+  ['dominantConcept', 'Dominant concept'],
+  ['userGuidance', 'Reviewer guidance'],
 ] as const;
 
 function VisualDirectionControls({
-  contentId, variants, mutate, reload,
+  contentId,
+  variants,
+  mutate,
+  reload,
 }: {
   contentId: string;
   variants: JsonRecord[];
@@ -3292,21 +3634,30 @@ function VisualDirectionControls({
     event.preventDefault();
     setStatus('Saving Visual Direction…');
     try {
-      await mutate(`/api/content/${encodeURIComponent(contentId)}/variants/${encodeURIComponent(variantId)}/visual-direction`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          visualDirection: {
-            ...direction,
-            objects: String(direction.objects ?? '').split(',').map((item) => item.trim()).filter(Boolean),
-            prohibitedElements: String(direction.prohibitedElements ?? '').split(',').map((item) => item.trim()).filter(Boolean),
-            realMediaAvailable: direction.realMediaAvailable === true,
-            hasPeople: direction.hasPeople === true,
-            indoor: direction.indoor !== false,
-          },
-          decision,
-          rationale,
-        }),
-      });
+      await mutate(
+        `/api/content/${encodeURIComponent(contentId)}/variants/${encodeURIComponent(variantId)}/visual-direction`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({
+            visualDirection: {
+              ...direction,
+              objects: String(direction.objects ?? '')
+                .split(',')
+                .map((item) => item.trim())
+                .filter(Boolean),
+              prohibitedElements: String(direction.prohibitedElements ?? '')
+                .split(',')
+                .map((item) => item.trim())
+                .filter(Boolean),
+              realMediaAvailable: direction.realMediaAvailable === true,
+              hasPeople: direction.hasPeople === true,
+              indoor: direction.indoor !== false,
+            },
+            decision,
+            rationale,
+          }),
+        },
+      );
       setStatus('Visual Direction saved. Caption and schedule were not changed.');
       await reload();
     } catch (error) {
@@ -3317,23 +3668,91 @@ function VisualDirectionControls({
   if (!variants.length) return null;
   return (
     <details className="visual-direction" open>
-      <summary><span><b>Visual Direction</b><small>Editable post-specific image specification</small></span></summary>
+      <summary>
+        <span>
+          <b>Visual Direction</b>
+          <small>Editable post-specific image specification</small>
+        </span>
+      </summary>
       <form onSubmit={(event) => void save(event)}>
-        <label><span>Platform post</span><select value={variantId} onChange={(event) => setVariantId(event.target.value)}>{variants.map((variant) => <option key={String(variant.id)} value={String(variant.id)}>{String(variant.platform)} · {String(variant.title ?? 'Untitled')}</option>)}</select></label>
+        <label>
+          <span>Platform post</span>
+          <select value={variantId} onChange={(event) => setVariantId(event.target.value)}>
+            {variants.map((variant) => (
+              <option key={String(variant.id)} value={String(variant.id)}>
+                {String(variant.platform)} · {String(variant.title ?? 'Untitled')}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="visual-direction-grid">
           {visualDirectionFields.map(([key, label]) => (
-            <label key={key}><span>{label}</span><textarea value={String(direction[key] ?? '')} onChange={(event) => setDirection((current) => ({ ...current, [key]: event.target.value }))} /></label>
+            <label key={key}>
+              <span>{label}</span>
+              <textarea
+                value={String(direction[key] ?? '')}
+                onChange={(event) =>
+                  setDirection((current) => ({ ...current, [key]: event.target.value }))
+                }
+              />
+            </label>
           ))}
           {(['objects', 'prohibitedElements'] as const).map((key) => (
-            <label key={key}><span>{key === 'objects' ? 'Required objects' : 'Prohibited elements'}</span><textarea value={Array.isArray(direction[key]) ? direction[key].join(', ') : String(direction[key] ?? '')} onChange={(event) => setDirection((current) => ({ ...current, [key]: event.target.value }))} /><small>Comma-separated</small></label>
+            <label key={key}>
+              <span>{key === 'objects' ? 'Required objects' : 'Prohibited elements'}</span>
+              <textarea
+                value={
+                  Array.isArray(direction[key])
+                    ? direction[key].join(', ')
+                    : String(direction[key] ?? '')
+                }
+                onChange={(event) =>
+                  setDirection((current) => ({ ...current, [key]: event.target.value }))
+                }
+              />
+              <small>Comma-separated</small>
+            </label>
           ))}
         </div>
         <div className="visual-direction-flags">
-          {([['realMediaAvailable', 'Real 1122 media available'], ['hasPeople', 'People in scene'], ['indoor', 'Indoor scene']] as const).map(([key, label]) => <label key={key}><input type="checkbox" checked={direction[key] === true} onChange={(event) => setDirection((current) => ({ ...current, [key]: event.target.checked }))} /> {label}</label>)}
+          {(
+            [
+              ['realMediaAvailable', 'Real 1122 media available'],
+              ['hasPeople', 'People in scene'],
+              ['indoor', 'Indoor scene'],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key}>
+              <input
+                type="checkbox"
+                checked={direction[key] === true}
+                onChange={(event) =>
+                  setDirection((current) => ({ ...current, [key]: event.target.checked }))
+                }
+              />{' '}
+              {label}
+            </label>
+          ))}
         </div>
-        <label><span>Decision</span><select value={decision} onChange={(event) => setDecision(event.target.value)}><option>KEEP</option><option>REFINE</option><option>REPLACE</option></select></label>
-        <label><span>Decision rationale</span><textarea required value={rationale} onChange={(event) => setRationale(event.target.value)} /></label>
-        <button className="primary" type="submit"><Icon name="check" /> Save Visual Direction</button>
+        <label>
+          <span>Decision</span>
+          <select value={decision} onChange={(event) => setDecision(event.target.value)}>
+            <option>KEEP</option>
+            <option>REFINE</option>
+            <option>REPLACE</option>
+          </select>
+        </label>
+        <label>
+          <span>Decision rationale</span>
+          <textarea
+            required
+            value={rationale}
+            onChange={(event) => setRationale(event.target.value)}
+          />
+        </label>
+        <button className="primary" type="submit">
+          <Icon name="check" /> Save Visual Direction
+        </button>
         {status && <p role="status">{status}</p>}
       </form>
     </details>
@@ -3401,7 +3820,9 @@ function ImageRegenerationControls({
           </p>
         </div>
         <label className="image-direction-field">
-          <span><b>Platform image</b></span>
+          <span>
+            <b>Platform image</b>
+          </span>
           <select value={variantId} onChange={(event) => setVariantId(event.target.value)} required>
             {variants.map((variant) => (
               <option key={String(variant.id)} value={String(variant.id)}>

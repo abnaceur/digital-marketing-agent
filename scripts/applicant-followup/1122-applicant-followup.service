@@ -1,0 +1,15 @@
+[Unit]
+Description=1122 stalled applicant follow-up sync
+After=docker.service network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/1122-applicant-followup/worker.py
+Environment=APPLY_FOLLOWUP_CAMPAIGN_ID=9
+Environment=APPLY_FOLLOWUP_STATE=/var/lib/1122-applicant-followup
+Restart=always
+RestartSec=10
+User=root
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,27 @@
+[Unit]
+Description=1122 Apply activity to Mautic campaign stop
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/1122-mautic-stop
+ExecStart=/usr/bin/python3 /opt/1122-mautic-stop/worker.py
+Environment=MAUTIC_STOP_STATE=/var/lib/1122-mautic-stop
+Environment=MAUTIC_API_HELPER=/opt/1122-mautic-stop/api.php
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/1122-mautic-stop
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

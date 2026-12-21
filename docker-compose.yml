@@ -156,6 +156,7 @@ services:
       dockerfile: docker/postiz/Dockerfile
       args:
         POSTIZ_UPSTREAM_IMAGE: ${POSTIZ_UPSTREAM_IMAGE:-ghcr.io/gitroomhq/postiz-app:v2.22.1}
+    command: ["sh", "-ec", "node /app/wait-for-temporal.cjs && nginx && exec pnpm run pm2"]
     restart: unless-stopped
     environment:
       MAIN_URL: ${POSTIZ_MAIN_URL:-http://localhost:4007}
@@ -190,6 +191,7 @@ services:
       TIKTOK_CLIENT_ID: ${TIKTOK_CLIENT_ID:-}
       TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
     volumes:
+      - ./docker/postiz/wait-for-temporal.cjs:/app/wait-for-temporal.cjs:ro
       - postiz-config:/config
       - postiz-uploads:/uploads
     ports: ['${POSTIZ_BIND_ADDRESS:-127.0.0.1}:4007:5000']
